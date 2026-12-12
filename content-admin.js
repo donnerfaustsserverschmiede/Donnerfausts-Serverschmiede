@@ -1,10 +1,11 @@
+import {ensureV2,isOwner,listAccounts,changeAccount} from "./members.js";
 import {passwordActor,loginPage,login,logout} from "./password-auth.js";
 // Content administration. All SQL identifiers come from this fixed allowlist.
 export const definitions = {
   team: {title:"Teammitglieder",fields:{name:"text",role_id:"role",description:"long",image_url:"url",project:"text",sort_order:"number",visible:"bool"}},
   roles: {title:"Positionen",fields:{name:"text",sort_order:"number",active:"bool"}},
-  servers: {title:"Server",fields:{name:"text",game:"text",description:"long",address:"text",url:"url",image_url:"url",status:"text",sort_order:"number",visible:"bool"}},
-  projects: {title:"Projekte",fields:{slug:"slug",name:"text",description:"long",status:"text",url:"url",image_url:"url",sort_order:"number",visible:"bool"}},
+  servers: {title:"Server / Discord-Server",fields:{category:"category",name:"text",discord_url:"discord",game:"text",description:"long",address:"text",url:"url",image_url:"url",status:"text",sort_order:"number",visible:"bool"}},
+  projects: {title:"Projekte",fields:{category:"category",slug:"slug",discord_url:"discord",name:"text",description:"long",status:"text",url:"url",image_url:"url",sort_order:"number",visible:"bool"}},
   partners: {title:"Partner",fields:{name:"text",description:"long",url:"url",image_url:"url",sort_order:"number",visible:"bool"}},
   news: {title:"Neuigkeiten",fields:{title:"text",body:"long",image_url:"url",published_at:"date",visible:"bool"}}
 };
@@ -12,10 +13,11 @@ const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Re
 const json=(data,status=200,extra={})=>Response.json(data,{status,headers:{...headers,...extra}});
 const order=(t)=>t==="news"?"published_at DESC,id DESC":"sort_order,id";
 export async function publicContent(env){
+  await ensureV2(env.DB);
   const queries={
     team:"SELECT t.id,t.name,t.description,t.image_url,t.project,r.name AS role FROM team t LEFT JOIN roles r ON r.id=t.role_id WHERE t.visible=1 ORDER BY t.sort_order,t.id LIMIT 500",
-    servers:"SELECT id,name,game,description,address,url,image_url,status FROM servers WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
-    projects:"SELECT id,slug,name,description,status,url,image_url FROM projects WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
+    servers:"SELECT id,category,discord_url,name,game,description,address,url,image_url,status FROM servers WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
+    projects:"SELECT id,category,discord_url,slug,name,description,status,url,image_url FROM projects WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
     partners:"SELECT id,name,description,url,image_url FROM partners WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
     news:"SELECT id,title,body,image_url,published_at FROM news WHERE visible=1 AND (published_at IS NULL OR datetime(published_at)<=CURRENT_TIMESTAMP) ORDER BY published_at DESC,id DESC LIMIT 100"
   };
@@ -24,15 +26,16 @@ export async function publicContent(env){
   return json(Object.fromEntries(names.map((n,i)=>[n,rows[i].results])),200,{"Access-Control-Allow-Origin":"*"});
 }
 function normalize(value,type,key){
+  if(type==="category"){if(!["serverschmiede","interactive"].includes(value))throw Error("Kategorie auswählen.");return value;}
   if(type==="bool"){if(value===true||value===1)return 1;if(value===false||value===0)return 0;throw Error("Ungültige Auswahl: "+key);}
   if(type==="role"&&(value===null||value===""))return null;
   if(type==="number"||type==="role"){if(!Number.isSafeInteger(value)||value<0||value>2147483647||(type==="role"&&value===0))throw Error("Ungültige Zahl: "+key);return value;}
   if(type==="date"&&(value===null||value===""))return null;
   if(typeof value!=="string")throw Error("Ungültiges Feld: "+key);
-  value=value.trim();if(value.length>(type==="long"?12000:type==="url"?2048:200))throw Error("Zu lang: "+key);
+  value=value.trim();if(value.length>(type==="long"?12000:(type==="url"||type==="discord")?2048:200))throw Error("Zu lang: "+key);
   if((key==="name"||key==="title"||key==="slug")&&!value)throw Error("Pflichtfeld: "+key);
   if(type==="slug"&&!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value))throw Error("Slug nur Kleinbuchstaben, Zahlen und Bindestriche.");
-  if(type==="url"&&value){let u;try{u=new URL(value);}catch{throw Error("Ungültige URL: "+key);}if(u.protocol!=="https:"||u.username||u.password)throw Error("Nur HTTPS-Links erlaubt.");}
+  if((type==="url"||type==="discord")&&value){let u;try{u=new URL(value);}catch{throw Error("Ungültige URL: "+key);}if(u.protocol!=="https:"||u.username||u.password)throw Error("Nur HTTPS-Links erlaubt.");if(type==="discord"&&!((u.hostname==="discord.gg"&&/^\/[A-Za-z0-9-]+\/?$/.test(u.pathname))||(["discord.com","www.discord.com"].includes(u.hostname)&&/^\/invite\/[A-Za-z0-9-]+\/?$/.test(u.pathname))))throw Error("Bitte einen Discord-Einladungslink eingeben.");}
   if(type==="date"&&value){if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(value)||!Number.isFinite(Date.parse(value+"Z")))throw Error("Ungültiges Datum.");value=value.replace("T"," ");}
   return value;
 }
@@ -49,15 +52,19 @@ export async function adminRoute(request,env,html){
     if(request.method!=="GET")return json({error:"Methode nicht erlaubt"},405);
     return new Response(html,{headers:{...headers,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
   }
+  await ensureV2(env.DB);
+  const owner=isOwner(actor,env);
+  const allowed=Object.fromEntries(Object.entries(definitions).filter(([t])=>owner||!["team","roles"].includes(t)));
   if(url.pathname!=="/admin/api")return json({error:"Nicht gefunden"},404);
   if(request.method==="GET"){
-    const rows=await env.DB.batch(Object.keys(definitions).map(t=>env.DB.prepare("SELECT * FROM "+t+" ORDER BY "+order(t)+" LIMIT 1000")));
-    return json({definitions,data:Object.fromEntries(Object.keys(definitions).map((t,i)=>[t,rows[i].results]))});
+    const rows=await env.DB.batch(Object.keys(allowed).map(t=>env.DB.prepare("SELECT * FROM "+t+" ORDER BY "+order(t)+" LIMIT 1000")));
+    const data=Object.fromEntries(Object.keys(allowed).map((t,i)=>[t,rows[i].results]));if(owner){allowed.member_admins={title:"Admin-Zugänge",fields:{team_id:"team",email:"email",active:"bool",reset_password:"bool"}};data.member_admins=await listAccounts(env.DB);}return json({definitions:allowed,data,owner});
   }
   if(request.method!=="POST")return json({error:"Methode nicht erlaubt"},405);
   if(request.headers.get("Origin")!==url.origin||request.headers.get("X-DF-Admin")!=="1"||!request.headers.get("Content-Type")?.startsWith("application/json"))return json({error:"Unzulässige Anfrage"},403);
   let body;try{const raw=await request.text();if(raw.length>32000)return json({error:"Anfrage zu groß"},413);body=JSON.parse(raw);}catch{return json({error:"Ungültige Anfrage"},400);}
-  if(!body||!Object.hasOwn(definitions,body.table)||!["save","delete"].includes(body.action))return json({error:"Ungültige Aktion"},400);
+  if(body?.table==="member_admins"){try{const result=await changeAccount(env,actor,body);return json(result,result.status||200);}catch{return json({error:"Konto konnte nicht gespeichert werden. E-Mail oder Teammitglied eventuell bereits vergeben."},400);}}
+  if(!body||!Object.hasOwn(allowed,body.table)||!["save","delete"].includes(body.action))return json({error:"Ungültige Aktion"},400);
   const table=body.table,id=body.id??null;
   if(id!==null&&(!Number.isSafeInteger(id)||id<=0))return json({error:"Ungültige ID"},400);
   try{
