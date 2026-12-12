@@ -60,6 +60,10 @@ export default {
       catch { return json({error:"Inhalte derzeit nicht verfügbar"},503); }
     }
     if (url.pathname.startsWith("/api/")) return new Response("Not found",{status:404});
+    if(request.method!=="GET"&&request.method!=="HEAD")return new Response("Method not allowed",{status:405});
+    if(url.pathname==="/"||/^\/(serverschmiede|interactive|partner|ueber-uns|kontakt)(\/[^/]+)*\/?$/.test(url.pathname)){
+      return env.ASSETS.fetch(new Request(new URL("/",url),request));
+    }
     return env.ASSETS.fetch(request);
   }
 };
