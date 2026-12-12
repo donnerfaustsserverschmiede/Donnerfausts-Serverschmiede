@@ -4,11 +4,7 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": [
-      "/admin",
-      "/admin/*",
-      "/api/*"
-    ]
+    "run_worker_first": true
   },
   "workers_dev": true,
   "main": "./worker.js",
