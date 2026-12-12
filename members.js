@@ -6,7 +6,7 @@ let ready;
 export async function ensureV2(db){
  if(ready)return ready;
  ready=(async()=>{
-  for(const [table,column,decl] of [["servers","category","TEXT NOT NULL DEFAULT 'serverschmiede'"],["servers","discord_url","TEXT NOT NULL DEFAULT ''"],["projects","category","TEXT NOT NULL DEFAULT 'interactive'"],["projects","discord_url","TEXT NOT NULL DEFAULT ''"]]){
+  for(const [table,column,decl] of [["servers","category","TEXT NOT NULL DEFAULT 'serverschmiede'"],["servers","discord_url","TEXT NOT NULL DEFAULT ''"],["projects","category","TEXT NOT NULL DEFAULT 'interactive'"],["projects","discord_url","TEXT NOT NULL DEFAULT ''"],["servers","details","TEXT NOT NULL DEFAULT ''"],["projects","details","TEXT NOT NULL DEFAULT ''"]]){
    const cols=await db.prepare("PRAGMA table_info("+table+")").all();
    if(!cols.results.some(c=>c.name===column)){
     try{await db.prepare("ALTER TABLE "+table+" ADD COLUMN "+column+" "+decl).run();}
@@ -14,8 +14,15 @@ export async function ensureV2(db){
    }
   }
   await db.batch([
+   db.prepare("CREATE TABLE IF NOT EXISTS service_prices (id INTEGER PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', price TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, visible INTEGER NOT NULL DEFAULT 0 CHECK(visible IN (0,1)), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
    db.prepare("CREATE TABLE IF NOT EXISTS member_admins (id INTEGER PRIMARY KEY, team_id INTEGER NOT NULL UNIQUE REFERENCES team(id) ON DELETE CASCADE, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)))"),
    db.prepare("CREATE TABLE IF NOT EXISTS member_admin_sessions (token_hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES member_admins(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL)")
+  ]);
+  // Seed the three named communities once; never restore deleted entries.
+  const seedKey="community_seed_20261213";
+  await db.batch([
+   ...["Sturmhalle","Donnerfaust Interactive","Vyrion"].map((name,i)=>db.prepare("INSERT INTO servers(name,category,game,sort_order,visible) SELECT ?,'serverschmiede','Discord',?,1 WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key=?) AND NOT EXISTS (SELECT 1 FROM servers WHERE lower(name)=lower(?) AND category='serverschmiede')").bind(name,10+i*10,seedKey,name)),
+   db.prepare("INSERT INTO settings(key,value) VALUES (?, '1') ON CONFLICT(key) DO NOTHING").bind(seedKey)
   ]);
  })();
  try{await ready;}catch(e){ready=null;throw e;}
