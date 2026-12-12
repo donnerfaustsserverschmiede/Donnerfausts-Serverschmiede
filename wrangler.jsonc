@@ -1,8 +1,17 @@
 {
-  "name": "donnerfaust-interactive",
+  "name": "donnerfausts-interactive",
   "compatibility_date": "2026-12-12",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "binding": "ASSETS"
   },
-  "workers_dev": true
+  "workers_dev": true,
+  "main": "./worker.js",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "donnerfaust-interactive-db",
+      "database_id": "859a8007-2a53-4c23-86db-7a1c78b6a6bd"
+    }
+  ]
 }
