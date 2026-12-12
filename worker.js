@@ -1,3 +1,5 @@
+import {publicContent,adminRoute} from "./content-admin.js";
+import adminHtml from "./admin-ui.js";
 // Fixed, additive schema initialization. No request data enters SQL.
 const schema = [
   "CREATE TABLE IF NOT EXISTS roles (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, sort_order INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)))",
@@ -47,6 +49,15 @@ export default {
         console.error("Schema initialization failed",error);
         return json({database:"connected",schema:"unavailable"},503);
       }
+    }
+    if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {
+      try { return await adminRoute(request,env,adminHtml); }
+      catch { return json({error:"Verwaltung derzeit nicht verfügbar"},503); }
+    }
+    if (url.pathname === "/api/content") {
+      if(request.method!=="GET")return json({error:"Methode nicht erlaubt"},405);
+      try { return await publicContent(env); }
+      catch { return json({error:"Inhalte derzeit nicht verfügbar"},503); }
     }
     if (url.pathname.startsWith("/api/")) return new Response("Not found",{status:404});
     return env.ASSETS.fetch(request);
