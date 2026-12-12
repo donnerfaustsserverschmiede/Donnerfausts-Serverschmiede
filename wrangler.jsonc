@@ -15,5 +15,8 @@
       "database_id": "859a8007-2a53-4c23-86db-7a1c78b6a6bd"
     }
   ],
-  "keep_vars": true
+  "keep_vars": true,
+  "build": {
+    "command": "mkdir -p dist && cp index.html donnerfaust-logo.webp dist/"
+  }
 }

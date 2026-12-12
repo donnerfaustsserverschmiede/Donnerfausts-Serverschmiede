@@ -14,8 +14,6 @@ export async function ensureV2(db){
    }
   }
   await db.batch([
-   db.prepare("CREATE TABLE IF NOT EXISTS branding (id INTEGER PRIMARY KEY CHECK(id=1), name TEXT NOT NULL DEFAULT 'Donnerfaust-Logo', image_url TEXT NOT NULL DEFAULT '', visible INTEGER NOT NULL DEFAULT 1 CHECK(visible=1), sort_order INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
-   db.prepare("INSERT INTO branding(id) VALUES (1) ON CONFLICT(id) DO NOTHING"),
    db.prepare("CREATE TABLE IF NOT EXISTS service_prices (id INTEGER PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', price TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, visible INTEGER NOT NULL DEFAULT 0 CHECK(visible IN (0,1)), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
    db.prepare("CREATE TABLE IF NOT EXISTS member_admins (id INTEGER PRIMARY KEY, team_id INTEGER NOT NULL UNIQUE REFERENCES team(id) ON DELETE CASCADE, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)))"),
    db.prepare("CREATE TABLE IF NOT EXISTS member_admin_sessions (token_hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES member_admins(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL)")
