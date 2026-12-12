@@ -3,6 +3,7 @@ import {ensureV2,isOwner,listAccounts,changeAccount} from "./members.js";
 import {passwordActor,loginPage,login,logout} from "./password-auth.js";
 // Content administration. All SQL identifiers come from this fixed allowlist.
 export const definitions = {
+  branding: {title:"Markenlogo",fields:{image_url:"url"}},
   team: {title:"Teammitglieder",fields:{name:"text",role_id:"role",description:"long",image_url:"url",project:"text",sort_order:"number",visible:"bool"}},
   roles: {title:"Positionen",fields:{name:"text",sort_order:"number",active:"bool"}},
   servers: {title:"Server / Discord-Server",fields:{category:"category",server_type:"server_type",project_slug:"project_ref",name:"text",discord_url:"discord",game:"text",description:"long",details:"long",address:"host",port:"port",image_url:"url",status:"text",sort_order:"number",visible:"bool"}},
@@ -17,6 +18,7 @@ const order=(t)=>t==="news"?"published_at DESC,id DESC":"sort_order,id";
 export async function publicContent(env){
   await ensureV2(env.DB);
   const queries={
+    branding:"SELECT id,name,image_url FROM branding WHERE id=1",
     team:"SELECT t.id,t.name,t.description,t.image_url,t.project,r.name AS role FROM team t LEFT JOIN roles r ON r.id=t.role_id WHERE t.visible=1 ORDER BY t.sort_order,t.id LIMIT 500",
     servers:"SELECT id,category,server_type,project_slug,CASE WHEN server_type='discord' THEN discord_url ELSE '' END AS discord_url,name,game,description,details,CASE WHEN server_type='discord' THEN '' ELSE address END AS address,CASE WHEN server_type='discord' THEN NULL ELSE port END AS port,url,image_url,status FROM servers WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
     projects:"SELECT id,category,discord_url,slug,name,description,details,status,url,image_url FROM projects WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
@@ -61,7 +63,7 @@ export async function adminRoute(request,env,html){
   }
   await ensureV2(env.DB);
   const owner=isOwner(actor,env);
-  const allowed=Object.fromEntries(Object.entries(definitions).filter(([t])=>owner||!["team","roles"].includes(t)));
+  const allowed=Object.fromEntries(Object.entries(definitions).filter(([t])=>owner||!["team","roles","branding"].includes(t)));
   if(url.pathname!=="/admin/api")return json({error:"Nicht gefunden"},404);
   if(request.method==="GET"){
     const rows=await env.DB.batch(Object.keys(allowed).map(t=>env.DB.prepare("SELECT * FROM "+t+" ORDER BY "+order(t)+" LIMIT 1000")));
@@ -74,6 +76,7 @@ export async function adminRoute(request,env,html){
   if(!body||!Object.hasOwn(allowed,body.table)||!["save","delete"].includes(body.action))return json({error:"Ungültige Aktion"},400);
   const table=body.table,id=body.id??null;
   if(id!==null&&(!Number.isSafeInteger(id)||id<=0))return json({error:"Ungültige ID"},400);
+  if(table==="branding"&&(id!==1||body.action!=="save"))return json({error:"Das Markenlogo kann nur bearbeitet werden."},400);
   try{
     let statement,action,upload=null;
     const hasImage=Object.hasOwn(definitions[table].fields,"image_url");
