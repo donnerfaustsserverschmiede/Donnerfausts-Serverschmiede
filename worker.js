@@ -36,7 +36,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/media/")) {try{return await mediaRoute(request,env);}catch{return new Response("Bild nicht verfügbar",{status:503,headers:{"Cache-Control":"no-store"}});}}
-    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"1.4",homepage:"expanded",imageUpload:true,serverWebsiteField:false});
+    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"1.5",homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true});
     if (url.pathname === "/api/health") {
       if (request.method !== "GET") return new Response(null,{status:405,headers:{Allow:"GET"}});
       try {
