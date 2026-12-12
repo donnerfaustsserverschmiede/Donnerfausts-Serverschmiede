@@ -1,3 +1,4 @@
+import {mediaRoute} from "./media.js";
 import {publicContent,adminRoute} from "./content-admin.js";
 import adminHtml from "./admin-ui.js";
 // Fixed, additive schema initialization. No request data enters SQL.
@@ -34,6 +35,7 @@ const json = (body,status=200) => Response.json(body,{status,headers:{"Cache-Con
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/media/")) {try{return await mediaRoute(request,env);}catch{return new Response("Bild nicht verfügbar",{status:503,headers:{"Cache-Control":"no-store"}});}}
     if (url.pathname === "/api/health") {
       if (request.method !== "GET") return new Response(null,{status:405,headers:{Allow:"GET"}});
       try {
