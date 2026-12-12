@@ -24,6 +24,19 @@ export async function ensureV2(db){
    ...["Sturmhalle","Donnerfaust Interactive","Vyrion"].map((name,i)=>db.prepare("INSERT INTO servers(name,category,game,sort_order,visible) SELECT ?,'serverschmiede','Discord',?,1 WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key=?) AND NOT EXISTS (SELECT 1 FROM servers WHERE lower(name)=lower(?) AND category='serverschmiede')").bind(name,10+i*10,seedKey,name)),
    db.prepare("INSERT INTO settings(key,value) VALUES (?, '1') ON CONFLICT(key) DO NOTHING").bind(seedKey)
   ]);
+  const priceSeed="service_seed_20261213";
+  const services=[
+    ["Server Development","Strukturen, Rollen, Rechte, Kategorien und Kanäle für deinen Discord."],
+    ["Discord Bots","Individuelle Bots und Automatisierungen nach deinen Anforderungen."],
+    ["Ticket-Systeme","Support-Abläufe für Anfragen, Aufträge und Community-Support."],
+    ["Rollen & Rechte","Berechtigungen für Team, Moderation und Community."],
+    ["Automatisierung","Wiederkehrende Abläufe direkt in Discord vereinfachen."],
+    ["Individuelle Lösungen","Individuelle technische Lösungen für dein Projekt."]
+  ];
+  await db.batch([
+   ...services.map(([name,description],i)=>db.prepare("INSERT INTO service_prices(name,description,sort_order,visible) SELECT ?,?,?,1 WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key=?) AND NOT EXISTS (SELECT 1 FROM service_prices WHERE lower(name)=lower(?))").bind(name,description,(i+1)*10,priceSeed,name)),
+   db.prepare("INSERT INTO settings(key,value) VALUES (?, '1') ON CONFLICT(key) DO NOTHING").bind(priceSeed)
+  ]);
  })();
  try{await ready;}catch(e){ready=null;throw e;}
 }
