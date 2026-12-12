@@ -36,7 +36,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/media/")) {try{return await mediaRoute(request,env);}catch{return new Response("Bild nicht verfügbar",{status:503,headers:{"Cache-Control":"no-store"}});}}
-    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"1.6",homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true});
+    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"2.1",homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true,community:true});
     if (url.pathname === "/api/health") {
       if (request.method !== "GET") return new Response(null,{status:405,headers:{Allow:"GET"}});
       try {
@@ -64,7 +64,7 @@ export default {
     }
     if (url.pathname.startsWith("/api/")) return new Response("Not found",{status:404});
     if(request.method!=="GET"&&request.method!=="HEAD")return new Response("Method not allowed",{status:405});
-    if(url.pathname==="/"||/^\/(serverschmiede|interactive|partner|ueber-uns|kontakt)(\/[^/]+)*\/?$/.test(url.pathname)){
+    if(url.pathname==="/"||/^\/(serverschmiede|interactive|community|partner|ueber-uns|kontakt)(\/[^/]+)*\/?$/.test(url.pathname)){
       return env.ASSETS.fetch(new Request(new URL("/",url),request));
     }
     return env.ASSETS.fetch(request);

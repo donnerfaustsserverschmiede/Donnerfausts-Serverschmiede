@@ -1,7 +1,7 @@
 import {passwordActor} from "./password-auth.js";
-import {isOwner} from "./members.js";
+import {isOwner,ensureV2} from "./members.js";
 const MAX=320*1024;
-const tables=["team","servers","projects","partners","news"];
+const tables=["team","servers","projects","partners","news","community_groups","community_hubs","community_other"];
 const pathPattern=/^\/media\/[a-f0-9-]{36}$/;
 const notFound=()=>new Response("Bild nicht gefunden",{status:404,headers:{"Cache-Control":"no-store"}});
 let ready;
@@ -27,6 +27,7 @@ function refs(tables,publicOnly){return tables.map(t=>"EXISTS(SELECT 1 FROM "+t+
 export async function mediaRoute(request,env){
  const path=new URL(request.url).pathname;
  if(!localImage(path)||!["GET","HEAD"].includes(request.method))return notFound();
+ await ensureV2(env.DB);
  await ensureMedia(env.DB);
  const db=env.DB;
  const visible=await db.prepare("SELECT ("+refs(tables,true)+") AS ok").bind(...tables.map(()=>path)).first();

@@ -3,6 +3,9 @@ import {ensureV2,isOwner,listAccounts,changeAccount} from "./members.js";
 import {passwordActor,loginPage,login,logout} from "./password-auth.js";
 // Content administration. All SQL identifiers come from this fixed allowlist.
 export const definitions = {
+  community_groups: {title:"WhatsApp-Gruppen",fields:{name:"text",description:"long",details:"long",invite_url:"whatsapp",image_url:"url",sort_order:"number",visible:"bool"}},
+  community_hubs: {title:"WhatsApp-Communities",fields:{name:"text",description:"long",details:"long",invite_url:"whatsapp",image_url:"url",sort_order:"number",visible:"bool"}},
+  community_other: {title:"Weitere Community-Angebote",fields:{name:"text",description:"long",details:"long",invite_url:"url",image_url:"url",sort_order:"number",visible:"bool"}},
   team: {title:"Teammitglieder",fields:{name:"text",role_id:"role",description:"long",image_url:"url",project:"text",sort_order:"number",visible:"bool"}},
   roles: {title:"Positionen",fields:{name:"text",sort_order:"number",active:"bool"}},
   servers: {title:"Server / Discord-Server",fields:{category:"category",server_type:"server_type",project_slug:"project_ref",name:"text",discord_url:"discord",game:"text",description:"long",details:"long",address:"host",port:"port",image_url:"url",status:"text",sort_order:"number",visible:"bool"}},
@@ -17,6 +20,9 @@ const order=(t)=>t==="news"?"published_at DESC,id DESC":"sort_order,id";
 export async function publicContent(env){
   await ensureV2(env.DB);
   const queries={
+    community_groups:"SELECT id,name,description,details,invite_url,image_url FROM community_groups WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
+    community_hubs:"SELECT id,name,description,details,invite_url,image_url FROM community_hubs WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
+    community_other:"SELECT id,name,description,details,invite_url,image_url FROM community_other WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
     team:"SELECT t.id,t.name,t.description,t.image_url,t.project,r.name AS role FROM team t LEFT JOIN roles r ON r.id=t.role_id WHERE t.visible=1 ORDER BY t.sort_order,t.id LIMIT 500",
     servers:"SELECT id,category,server_type,project_slug,CASE WHEN server_type='discord' THEN discord_url ELSE '' END AS discord_url,name,game,description,details,CASE WHEN server_type='discord' THEN '' ELSE address END AS address,CASE WHEN server_type='discord' THEN NULL ELSE port END AS port,url,image_url,status FROM servers WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
     projects:"SELECT id,category,discord_url,slug,name,description,details,status,url,image_url FROM projects WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
@@ -39,10 +45,11 @@ function normalize(value,type,key){
   if(type==="number"||type==="role"){if(!Number.isSafeInteger(value)||value<0||value>2147483647||(type==="role"&&value===0))throw Error("Ungültige Zahl: "+key);return value;}
   if(type==="date"&&(value===null||value===""))return null;
   if(typeof value!=="string")throw Error("Ungültiges Feld: "+key);
-  value=value.trim();if(value.length>(type==="long"?12000:(type==="url"||type==="discord")?2048:200))throw Error("Zu lang: "+key);
+  value=value.trim();if(value.length>(type==="long"?12000:(type==="url"||type==="discord"||type==="whatsapp")?2048:200))throw Error("Zu lang: "+key);
   if((key==="name"||key==="title"||key==="slug")&&!value)throw Error("Pflichtfeld: "+key);
   if(type==="slug"&&!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value))throw Error("Slug nur Kleinbuchstaben, Zahlen und Bindestriche.");
   if((type==="url"||type==="discord")&&value){let u;try{u=new URL(value);}catch{throw Error("Ungültige URL: "+key);}if(u.protocol!=="https:"||u.username||u.password)throw Error("Nur HTTPS-Links erlaubt.");if(type==="discord"&&!((u.hostname==="discord.gg"&&/^\/[A-Za-z0-9-]+\/?$/.test(u.pathname))||(["discord.com","www.discord.com"].includes(u.hostname)&&/^\/invite\/[A-Za-z0-9-]+\/?$/.test(u.pathname))))throw Error("Bitte einen Discord-Einladungslink eingeben.");}
+  if(type==="whatsapp"&&value&&!/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]+\/?(?:\?[^#\s]*)?$/.test(value))throw Error("Bitte einen WhatsApp-Einladungslink (chat.whatsapp.com) eingeben.");
   if(type==="date"&&value){if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(value)||!Number.isFinite(Date.parse(value+"Z")))throw Error("Ungültiges Datum.");value=value.replace("T"," ");}
   return value;
 }
