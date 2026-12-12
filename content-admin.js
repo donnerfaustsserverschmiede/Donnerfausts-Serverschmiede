@@ -1,3 +1,4 @@
+import {passwordActor,loginPage,login,logout} from "./password-auth.js";
 // Content administration. All SQL identifiers come from this fixed allowlist.
 export const definitions = {
   team: {title:"Teammitglieder",fields:{name:"text",role_id:"role",description:"long",image_url:"url",project:"text",sort_order:"number",visible:"bool"}},
@@ -9,30 +10,6 @@ export const definitions = {
 };
 const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
 const json=(data,status=200,extra={})=>Response.json(data,{status,headers:{...headers,...extra}});
-const decode=(s)=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")),c=>c.charCodeAt(0));
-let keysCache;
-async function authenticate(request,env){
-  const domain=(env.ACCESS_TEAM_DOMAIN||"").replace(/\/$/,"");
-  const aud=env.ACCESS_AUD, admin=(env.ADMIN_EMAIL||"").trim().toLowerCase();
-  if(!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(domain)||!aud||!admin)return null;
-  try{
-    const token=request.headers.get("Cf-Access-Jwt-Assertion")||"";
-    if(token.length>16000)return null;
-    const parts=token.split("."); if(parts.length!==3)return null;
-    const [head,payload,sig]=parts;
-    const h=JSON.parse(new TextDecoder().decode(decode(head))),p=JSON.parse(new TextDecoder().decode(decode(payload)));
-    if(h.alg!=="RS256"||typeof h.kid!=="string"||p.iss!==domain||!Array.isArray(p.aud)||!p.aud.includes(aud)||typeof p.exp!=="number"||p.exp<=Date.now()/1000||(p.nbf!==undefined&&p.nbf>Date.now()/1000)||typeof p.email!=="string"||p.email.toLowerCase()!==admin)return null;
-    if(!keysCache||keysCache.domain!==domain||keysCache.until<Date.now()||!keysCache.keys.some(k=>k.kid===h.kid)){
-      const res=await fetch(domain+"/cdn-cgi/access/certs");if(!res.ok)return null;
-      const data=await res.json(); if(!Array.isArray(data.keys))return null;
-      keysCache={domain,keys:data.keys,until:Date.now()+300000};
-    }
-    const jwk=keysCache.keys.find(k=>k.kid===h.kid&&k.kty==="RSA");if(!jwk)return null;
-    const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
-    const ok=await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,decode(sig),new TextEncoder().encode(head+"."+payload));
-    return ok?admin:null;
-  }catch{return null;}
-}
 const order=(t)=>t==="news"?"published_at DESC,id DESC":"sort_order,id";
 export async function publicContent(env){
   const queries={
@@ -61,8 +38,13 @@ function normalize(value,type,key){
 }
 export async function adminRoute(request,env,html){
   const url=new URL(request.url);
-  const actor=await authenticate(request,env);
-  if(!actor)return json({error:"Administratoranmeldung erforderlich. Cloudflare Access muss eingerichtet sein."},403);
+  if(url.pathname==="/admin/login")return login(request,env);
+  if(url.pathname==="/admin/logout")return logout(request,env);
+  const actor=await passwordActor(request,env);
+  if(!actor){
+    if((url.pathname==="/admin"||url.pathname==="/admin/")&&request.method==="GET")return loginPage(env);
+    return json({error:"Administratoranmeldung erforderlich."},401);
+  }
   if(url.pathname==="/admin"||url.pathname==="/admin/"){
     if(request.method!=="GET")return json({error:"Methode nicht erlaubt"},405);
     return new Response(html,{headers:{...headers,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
