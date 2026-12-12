@@ -1,16 +1,54 @@
+// Fixed, additive schema initialization. No request data enters SQL.
+const schema = [
+  "CREATE TABLE IF NOT EXISTS roles (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, sort_order INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)))",
+  "CREATE TABLE IF NOT EXISTS team (id INTEGER PRIMARY KEY, name TEXT NOT NULL, role_id INTEGER REFERENCES roles(id) ON DELETE SET NULL, description TEXT NOT NULL DEFAULT '', image_url TEXT NOT NULL DEFAULT '', project TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, visible INTEGER NOT NULL DEFAULT 1 CHECK(visible IN (0,1)), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE TABLE IF NOT EXISTS servers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, game TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '', image_url TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'unbekannt', sort_order INTEGER NOT NULL DEFAULT 0, visible INTEGER NOT NULL DEFAULT 0 CHECK(visible IN (0,1)), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '', image_url TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, visible INTEGER NOT NULL DEFAULT 1 CHECK(visible IN (0,1)), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE TABLE IF NOT EXISTS partners (id INTEGER PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '', image_url TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, visible INTEGER NOT NULL DEFAULT 0 CHECK(visible IN (0,1)), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE TABLE IF NOT EXISTS news (id INTEGER PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', image_url TEXT NOT NULL DEFAULT '', published_at TEXT, visible INTEGER NOT NULL DEFAULT 0 CHECK(visible IN (0,1)), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY, actor TEXT NOT NULL, action TEXT NOT NULL, entity TEXT NOT NULL, entity_id TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE INDEX IF NOT EXISTS team_visible_order ON team(visible, sort_order, id)",
+  "CREATE INDEX IF NOT EXISTS audit_created ON audit_log(created_at)"
+];
+const roles = ["Gründer & Projektleitung","Stellvertretende Leitung","Entwickler","Serveradministrator","Community-Manager","Moderator","Supporter","Tester"];
+const countSql = "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('roles','team','servers','projects','partners','news','settings','audit_log')";
+async function ensureSchema(db) {
+  const count = await db.prepare(countSql).first();
+  if (Number(count?.n) === 8) {
+    const version = await db.prepare("SELECT value FROM settings WHERE key = 'schema_version'").first();
+    if (version?.value === "1") return;
+  }
+  const statements = schema.map(sql => db.prepare(sql));
+  roles.forEach((name, i) => statements.push(db.prepare("INSERT INTO roles(name, sort_order) VALUES (?, ?) ON CONFLICT(name) DO NOTHING").bind(name, i * 10)));
+  statements.push(db.prepare("INSERT INTO projects(slug,name,description,sort_order) VALUES (?,?,?,?) ON CONFLICT(slug) DO NOTHING").bind("mafivera","Mafivera","Ein Strategiespiel mit Wirtschaft, Produktion, Handel und Familien.",10));
+  statements.push(db.prepare("INSERT INTO projects(slug,name,description,sort_order) VALUES (?,?,?,?) ON CONFLICT(slug) DO NOTHING").bind("vyrion","Vyrion","Ein mittelalterliches Minecraft-Projekt mit Drachen und Spielerwirtschaft.",20));
+  statements.push(db.prepare("INSERT INTO settings(key,value) VALUES ('schema_version','1') ON CONFLICT(key) DO NOTHING"));
+  await db.batch(statements);
+  const check = await db.prepare(countSql).first();
+  if (Number(check?.n) !== 8) throw new Error("Schema incomplete");
+}
+const json = (body,status=200) => Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/health") {
-      if (request.method !== "GET") return new Response(null, {status:405, headers:{Allow:"GET"}});
+      if (request.method !== "GET") return new Response(null,{status:405,headers:{Allow:"GET"}});
       try {
         const result = await env.DB.prepare("SELECT 1 AS ok").first();
-        return Response.json({database: result?.ok === 1 ? "connected" : "unavailable"}, {status:result?.ok === 1 ? 200 : 503, headers:{"Cache-Control":"no-store"}});
+        if (result?.ok !== 1) return json({database:"unavailable"},503);
       } catch {
-        return Response.json({database:"unavailable"}, {status:503,headers:{"Cache-Control":"no-store"}});
+        return json({database:"unavailable"},503);
+      }
+      try {
+        await ensureSchema(env.DB);
+        return json({database:"connected",schema:"ready",tables:8});
+      } catch (error) {
+        console.error("Schema initialization failed",error);
+        return json({database:"connected",schema:"unavailable"},503);
       }
     }
-    if (url.pathname.startsWith("/api/")) return new Response("Not found", {status:404});
+    if (url.pathname.startsWith("/api/")) return new Response("Not found",{status:404});
     return env.ASSETS.fetch(request);
   }
 };
