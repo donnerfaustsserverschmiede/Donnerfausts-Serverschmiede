@@ -4,8 +4,9 @@ import {passwordActor,loginPage,login,logout} from "./password-auth.js";
 export const definitions = {
   team: {title:"Teammitglieder",fields:{name:"text",role_id:"role",description:"long",image_url:"url",project:"text",sort_order:"number",visible:"bool"}},
   roles: {title:"Positionen",fields:{name:"text",sort_order:"number",active:"bool"}},
-  servers: {title:"Server / Discord-Server",fields:{category:"category",name:"text",discord_url:"discord",game:"text",description:"long",address:"text",url:"url",image_url:"url",status:"text",sort_order:"number",visible:"bool"}},
-  projects: {title:"Projekte",fields:{category:"category",slug:"slug",discord_url:"discord",name:"text",description:"long",status:"text",url:"url",image_url:"url",sort_order:"number",visible:"bool"}},
+  servers: {title:"Server / Discord-Server",fields:{category:"category",name:"text",discord_url:"discord",game:"text",description:"long",details:"long",address:"text",url:"url",image_url:"url",status:"text",sort_order:"number",visible:"bool"}},
+  projects: {title:"Projekte",fields:{category:"category",slug:"slug",discord_url:"discord",name:"text",description:"long",details:"long",status:"text",url:"url",image_url:"url",sort_order:"number",visible:"bool"}},
+  service_prices: {title:"Dienstleistungen / Preisliste",fields:{name:"text",description:"long",price:"text",sort_order:"number",visible:"bool"}},
   partners: {title:"Partner",fields:{name:"text",description:"long",url:"url",image_url:"url",sort_order:"number",visible:"bool"}},
   news: {title:"Neuigkeiten",fields:{title:"text",body:"long",image_url:"url",published_at:"date",visible:"bool"}}
 };
@@ -16,8 +17,9 @@ export async function publicContent(env){
   await ensureV2(env.DB);
   const queries={
     team:"SELECT t.id,t.name,t.description,t.image_url,t.project,r.name AS role FROM team t LEFT JOIN roles r ON r.id=t.role_id WHERE t.visible=1 ORDER BY t.sort_order,t.id LIMIT 500",
-    servers:"SELECT id,category,discord_url,name,game,description,address,url,image_url,status FROM servers WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
-    projects:"SELECT id,category,discord_url,slug,name,description,status,url,image_url FROM projects WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
+    servers:"SELECT id,category,discord_url,name,game,description,details,address,url,image_url,status FROM servers WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
+    projects:"SELECT id,category,discord_url,slug,name,description,details,status,url,image_url FROM projects WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
+    service_prices:"SELECT id,name,description,price FROM service_prices WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
     partners:"SELECT id,name,description,url,image_url FROM partners WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
     news:"SELECT id,title,body,image_url,published_at FROM news WHERE visible=1 AND (published_at IS NULL OR datetime(published_at)<=CURRENT_TIMESTAMP) ORDER BY published_at DESC,id DESC LIMIT 100"
   };
