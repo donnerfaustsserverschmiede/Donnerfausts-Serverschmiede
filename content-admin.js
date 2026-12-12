@@ -4,7 +4,7 @@ import {passwordActor,loginPage,login,logout} from "./password-auth.js";
 export const definitions = {
   team: {title:"Teammitglieder",fields:{name:"text",role_id:"role",description:"long",image_url:"url",project:"text",sort_order:"number",visible:"bool"}},
   roles: {title:"Positionen",fields:{name:"text",sort_order:"number",active:"bool"}},
-  servers: {title:"Server / Discord-Server",fields:{category:"category",name:"text",discord_url:"discord",game:"text",description:"long",details:"long",address:"text",url:"url",image_url:"url",status:"text",sort_order:"number",visible:"bool"}},
+  servers: {title:"Server / Discord-Server",fields:{category:"category",server_type:"server_type",project_slug:"project_ref",name:"text",discord_url:"discord",game:"text",description:"long",details:"long",address:"host",port:"port",url:"url",image_url:"url",status:"text",sort_order:"number",visible:"bool"}},
   projects: {title:"Projekte",fields:{category:"category",slug:"slug",discord_url:"discord",name:"text",description:"long",details:"long",status:"text",url:"url",image_url:"url",sort_order:"number",visible:"bool"}},
   service_prices: {title:"Dienstleistungen / Preisliste",fields:{name:"text",description:"long",price:"text",sort_order:"number",visible:"bool"}},
   partners: {title:"Partner",fields:{name:"text",description:"long",url:"url",image_url:"url",sort_order:"number",visible:"bool"}},
@@ -17,7 +17,7 @@ export async function publicContent(env){
   await ensureV2(env.DB);
   const queries={
     team:"SELECT t.id,t.name,t.description,t.image_url,t.project,r.name AS role FROM team t LEFT JOIN roles r ON r.id=t.role_id WHERE t.visible=1 ORDER BY t.sort_order,t.id LIMIT 500",
-    servers:"SELECT id,category,discord_url,name,game,description,details,address,url,image_url,status FROM servers WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
+    servers:"SELECT id,category,server_type,project_slug,CASE WHEN server_type='discord' THEN discord_url ELSE '' END AS discord_url,name,game,description,details,CASE WHEN server_type='discord' THEN '' ELSE address END AS address,CASE WHEN server_type='discord' THEN NULL ELSE port END AS port,url,image_url,status FROM servers WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
     projects:"SELECT id,category,discord_url,slug,name,description,details,status,url,image_url FROM projects WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
     service_prices:"SELECT id,name,description,price FROM service_prices WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
     partners:"SELECT id,name,description,url,image_url FROM partners WHERE visible=1 ORDER BY sort_order,id LIMIT 500",
@@ -28,6 +28,10 @@ export async function publicContent(env){
   return json(Object.fromEntries(names.map((n,i)=>[n,rows[i].results])),200,{"Access-Control-Allow-Origin":"*"});
 }
 function normalize(value,type,key){
+  if(type==="server_type"){if(!["discord","minecraft","gameserver"].includes(value))throw Error("Servertyp auswählen.");return value;}
+  if(type==="port"){if(value===null||value==="")return null;if(!Number.isSafeInteger(value)||value<1||value>65535)throw Error("Port muss zwischen 1 und 65535 liegen.");return value;}
+  if(type==="project_ref"){if(typeof value!=="string"||(value&&!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)))throw Error("Projekt auswählen.");return value;}
+  if(type==="host"){if(typeof value!=="string"||value.length>200||/[\s\/\\?#@]/.test(value.trim()))throw Error("Server-IP oder Hostname ohne URL eingeben.");return value.trim();}
   if(type==="category"){if(!["serverschmiede","interactive"].includes(value))throw Error("Kategorie auswählen.");return value;}
   if(type==="bool"){if(value===true||value===1)return 1;if(value===false||value===0)return 0;throw Error("Ungültige Auswahl: "+key);}
   if(type==="role"&&(value===null||value===""))return null;
@@ -77,7 +81,15 @@ export async function adminRoute(request,env,html){
     }else{
       const fields=definitions[table].fields, names=Object.keys(fields);
       if(!body.values||typeof body.values!=="object")throw Error("Felder fehlen.");
-      const values=names.map(n=>normalize(body.values[n],fields[n],n));
+      const input={...body.values};
+      if(table==="servers"){
+        const type=normalize(input.server_type,"server_type","server_type");
+        if(type==="discord"){input.game="Discord";input.address="";input.port=null;}
+        else{input.discord_url="";if(type==="minecraft")input.game="Minecraft";}
+        if(input.project_slug){const project=await env.DB.prepare("SELECT slug FROM projects WHERE slug=? AND category=?").bind(input.project_slug,input.category).first();if(!project)throw Error("Das gewählte Projekt gehört nicht zur ausgewählten Kategorie.");}
+        if(input.visible&&(type==="discord"?!input.discord_url:!input.address))throw Error(type==="discord"?"Für einen öffentlichen Discord-Server bitte einen Einladungslink eintragen.":"Für einen öffentlichen Gameserver bitte die Server-IP oder den Hostnamen eintragen.");
+      }
+      const values=names.map(n=>normalize(input[n],fields[n],n));
       if(id===null){statement=env.DB.prepare("INSERT INTO "+table+" ("+names.join(",")+") VALUES ("+names.map(()=>"?").join(",")+")").bind(...values);action="create";}
       else {statement=env.DB.prepare("UPDATE "+table+" SET "+names.map(n=>n+"=?").join(",")+(table==="roles"?"":",updated_at=CURRENT_TIMESTAMP")+" WHERE id=?").bind(...values,id);action="update";}
     }
