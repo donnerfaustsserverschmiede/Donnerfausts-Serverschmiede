@@ -1,5 +1,5 @@
 // Password is supplied exclusively by a Cloudflare Worker secret.
-const EMAIL="donnerfaustinteractive@gmail.com";
+const EMAIL="donnerfaustsserverschmiede@gmail.com";
 const COOKIE="__Host-df_session";
 const TTL=8*3600;
 const encoder=new TextEncoder();
