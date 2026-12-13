@@ -54,7 +54,7 @@ export async function login(request,env){
  await env.DB.batch([
  env.DB.prepare("DELETE FROM admin_sessions WHERE expires_at<=?").bind(now),
  env.DB.prepare("DELETE FROM admin_login_limit WHERE CAST(bucket AS INTEGER)<?").bind(window-2),
- owner?env.DB.prepare("INSERT INTO admin_sessions(token_hash,expires_at) VALUES (?,?)").bind(hash,now+TTL):env.DB.prepare("INSERT INTO member_admin_sessions(token_hash,account_id,expires_at) VALUES (?,?,?)").bind(hash,memberId,now+TTL),
+ owner?env.DB.prepare("INSERT INTO admin_sessions(token_hash,expires_at) VALUES (?,?)").bind(hash,now+TTL):env.DB.prepare("INSERT INTO manager_sessions(token_hash,account_id,expires_at) VALUES (?,?,?)").bind(hash,memberId,now+TTL),
  env.DB.prepare("DELETE FROM admin_login_limit WHERE bucket=?").bind(bucket)
  ]);
  return json({ok:true},200,{"Set-Cookie":cookie(token,TTL)});
@@ -62,6 +62,6 @@ export async function login(request,env){
 export async function logout(request,env){
  if(request.method!=="POST"||!sameOrigin(request))return json({error:"Unzulässige Anfrage"},403);
  const token=tokenFrom(request);
- if(token&&configured(env)){await ensureV2(env.DB);const h=await sessionHash(token,env);await env.DB.batch([env.DB.prepare("DELETE FROM admin_sessions WHERE token_hash=?").bind(h),env.DB.prepare("DELETE FROM member_admin_sessions WHERE token_hash=?").bind(h)]);}
+ if(token&&configured(env)){await ensureV2(env.DB);const h=await sessionHash(token,env);await env.DB.batch([env.DB.prepare("DELETE FROM admin_sessions WHERE token_hash=?").bind(h),env.DB.prepare("DELETE FROM manager_sessions WHERE token_hash=?").bind(h)]);}
  return json({ok:true},200,{"Set-Cookie":cookie("",0)});
 }

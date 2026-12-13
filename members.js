@@ -22,6 +22,16 @@ export async function ensureV2(db){
    db.prepare("CREATE TABLE IF NOT EXISTS member_admin_sessions (token_hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES member_admins(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL)")
   ]);
   await db.prepare("UPDATE servers SET server_type=CASE WHEN lower(game) LIKE '%minecraft%' THEN 'minecraft' WHEN lower(game)='discord' OR (category='serverschmiede' AND coalesce(address,'')='') THEN 'discord' ELSE 'gameserver' END WHERE server_type=''").run();
+  // Independent manager accounts: migrate old accounts once, without changing team profiles.
+  await db.batch([
+    db.prepare("CREATE TABLE IF NOT EXISTS manager_accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS manager_sessions (token_hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES manager_accounts(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS content_approvals (id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, entity TEXT NOT NULL, target_id INTEGER, action TEXT NOT NULL, label TEXT NOT NULL, payload TEXT NOT NULL, before_json TEXT NOT NULL, after_json TEXT NOT NULL, image_data TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', claim TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_at TEXT, reviewer TEXT)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS approval_status ON content_approvals(status,id)"),
+    db.prepare("INSERT OR IGNORE INTO manager_accounts(id,name,email,password_hash,active) SELECT a.id,t.name,a.email,a.password_hash,a.active FROM member_admins a JOIN team t ON t.id=a.team_id WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key='manager_migration_v1')"),
+    db.prepare("INSERT OR IGNORE INTO manager_sessions(token_hash,account_id,expires_at) SELECT s.token_hash,s.account_id,s.expires_at FROM member_admin_sessions s JOIN manager_accounts a ON a.id=s.account_id WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key='manager_migration_v1')"),
+    db.prepare("INSERT INTO settings(key,value) VALUES ('manager_migration_v1','1') ON CONFLICT(key) DO NOTHING")
+  ]);
   // One-time cleanup of untouched sample entries. Never seed server listings again.
   const cleanupKey="remove_unused_server_examples_v1";
   await db.batch([
@@ -44,41 +54,47 @@ export async function ensureV2(db){
  })();
  try{await ready;}catch(e){ready=null;throw e;}
 }
+async function derive(password,salt){
+ const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
+ return hex(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:enc.encode(salt),iterations:100000},key,256));
+}
+async function passwordHash(password){const salt=hex(crypto.getRandomValues(new Uint8Array(24)));return "pbkdf2$"+salt+"$"+await derive(password,salt);}
+async function verify(password,stored){
+ const parts=stored.split("$");const actual=parts[0]==="pbkdf2"&&parts.length===3?await derive(password,parts[1]):await hash("df-member-v1:"+password);
+ const expected=parts[0]==="pbkdf2"?parts[2]:stored;
+ if(!expected||expected.length!==actual.length)return false;
+ let diff=0;for(let i=0;i<actual.length;i++)diff|=actual.charCodeAt(i)^expected.charCodeAt(i);return diff===0;
+}
 export async function memberLogin(db,email,password){
- const row=await db.prepare("SELECT id,password_hash FROM member_admins WHERE email=? AND active=1").bind(email).first();
- if(!row)return null;
- const supplied=await hash("df-member-v1:"+password);
- let diff=0;for(let i=0;i<64;i++)diff|=supplied.charCodeAt(i)^row.password_hash.charCodeAt(i);
- return diff===0?row.id:null;
+ const row=await db.prepare("SELECT id,password_hash FROM manager_accounts WHERE email=? AND active=1").bind(email).first();
+ if(!row||!await verify(password,row.password_hash))return null;
+ return row.id;
 }
 export async function memberActor(db,tokenHash,now){
- const row=await db.prepare("SELECT a.email FROM member_admin_sessions s JOIN member_admins a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>? AND a.active=1").bind(tokenHash,now).first();
+ const row=await db.prepare("SELECT a.email FROM manager_sessions s JOIN manager_accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>? AND a.active=1").bind(tokenHash,now).first();
  return row?.email||null;
 }
 export async function listAccounts(db){
- return (await db.prepare("SELECT a.id,a.team_id,a.email,a.active,t.name FROM member_admins a JOIN team t ON t.id=a.team_id ORDER BY t.name").all()).results;
+ return (await db.prepare("SELECT id,name,email,active,'manager' AS position FROM manager_accounts ORDER BY name,id").all()).results;
 }
 export async function changeAccount(env,actor,body){
- if(!isOwner(actor,env))return {status:403,error:"Nur die Hauptadministration verwaltet Zugänge."};
+ if(!isOwner(actor,env))return {status:403,error:"Nur der Master verwaltet Manager-Zugänge."};
  const db=env.DB,id=body.id??null;
  if(id!==null&&(!Number.isSafeInteger(id)||id<=0))return {status:400,error:"Ungültige ID."};
  if(body.action==="delete"){
   if(!id)return {status:400,error:"ID fehlt."};
-  await db.batch([db.prepare("DELETE FROM member_admins WHERE id=?").bind(id),db.prepare("INSERT INTO audit_log(actor,action,entity,entity_id) VALUES (?,'delete','member_admins',?)").bind(actor,String(id))]);
-  return {ok:true};
+  await db.batch([db.prepare("DELETE FROM manager_sessions WHERE account_id=?").bind(id),db.prepare("DELETE FROM manager_accounts WHERE id=?").bind(id),db.prepare("INSERT INTO audit_log(actor,action,entity,entity_id) VALUES (?,'delete','manager_accounts',?)").bind(actor,String(id))]);return {ok:true};
  }
  if(body.action!=="save")return {status:400,error:"Ungültige Aktion."};
- const v=body.values||{},email=typeof v.email==="string"?v.email.trim().toLowerCase():"",teamId=v.team_id;
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||isOwner(email,env)||!Number.isSafeInteger(teamId)||teamId<=0||typeof v.active!=="boolean"||typeof v.reset_password!=="boolean")return {status:400,error:"Teammitglied, E-Mail und Optionen prüfen."};
- const team=await db.prepare("SELECT id FROM team WHERE id=?").bind(teamId).first();if(!team)return {status:400,error:"Teammitglied zuerst anlegen."};
- const old=id?await db.prepare("SELECT id FROM member_admins WHERE id=?").bind(id).first():null;if(id&&!old)return {status:404,error:"Konto nicht gefunden."};
- // 192 bits of random entropy; password only returned once, hash only in D1.
- const password=(!id||v.reset_password)?hex(crypto.getRandomValues(new Uint8Array(24))):null;
+ const v=body.values||{},email=typeof v.email==="string"?v.email.trim().toLowerCase():"",name=typeof v.name==="string"?v.name.trim():"",password=v.password;
+ if(!name||name.length>200||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||isOwner(email,env)||v.position!=="manager"||typeof v.active!=="boolean")return {status:400,error:"Name, E-Mail und Manager-Position prüfen."};
+ if(typeof password!=="string"||(!id||password)&&(password.length<12||password.length>1024))return {status:400,error:"Passwort muss mindestens 12 Zeichen enthalten."};
+ const old=id?await db.prepare("SELECT id FROM manager_accounts WHERE id=?").bind(id).first():null;if(id&&!old)return {status:404,error:"Konto nicht gefunden."};
  let q;
- if(!id)q=db.prepare("INSERT INTO member_admins(team_id,email,password_hash,active) VALUES (?,?,?,?)").bind(teamId,email,await hash("df-member-v1:"+password),Number(v.active));
- else if(password)q=db.prepare("UPDATE member_admins SET team_id=?,email=?,password_hash=?,active=? WHERE id=?").bind(teamId,email,await hash("df-member-v1:"+password),Number(v.active),id);
- else q=db.prepare("UPDATE member_admins SET team_id=?,email=?,active=? WHERE id=?").bind(teamId,email,Number(v.active),id);
- const batch=[q];if(id)batch.push(db.prepare("DELETE FROM member_admin_sessions WHERE account_id=?").bind(id));
- batch.push(db.prepare("INSERT INTO audit_log(actor,action,entity,entity_id) VALUES (?,?,'member_admins',?)").bind(actor,id?"update":"create",id?String(id):null));
- await db.batch(batch);return {ok:true,...(password?{generatedPassword:password}:{})};
+ if(!id)q=db.prepare("INSERT INTO manager_accounts(name,email,password_hash,active) VALUES (?,?,?,?)").bind(name,email,await passwordHash(password),Number(v.active));
+ else if(password)q=db.prepare("UPDATE manager_accounts SET name=?,email=?,password_hash=?,active=? WHERE id=?").bind(name,email,await passwordHash(password),Number(v.active),id);
+ else q=db.prepare("UPDATE manager_accounts SET name=?,email=?,active=? WHERE id=?").bind(name,email,Number(v.active),id);
+ const batch=[q];if(id)batch.push(db.prepare("DELETE FROM manager_sessions WHERE account_id=?").bind(id));
+ batch.push(db.prepare("INSERT INTO audit_log(actor,action,entity,entity_id) VALUES (?,?,'manager_accounts',?)").bind(actor,id?"update":"create",id?String(id):null));
+ await db.batch(batch);return {ok:true};
 }

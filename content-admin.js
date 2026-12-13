@@ -68,47 +68,101 @@ export async function adminRoute(request,env,html){
   }
   await ensureV2(env.DB);
   const owner=isOwner(actor,env);
-  const allowed=Object.fromEntries(Object.entries(definitions).filter(([t])=>owner||!["team","roles"].includes(t)));
+  const allowed={...definitions};
   if(url.pathname!=="/admin/api")return json({error:"Nicht gefunden"},404);
   if(request.method==="GET"){
     const rows=await env.DB.batch(Object.keys(allowed).map(t=>env.DB.prepare("SELECT * FROM "+t+" ORDER BY "+order(t)+" LIMIT 1000")));
-    const data=Object.fromEntries(Object.keys(allowed).map((t,i)=>[t,rows[i].results]));if(owner){allowed.member_admins={title:"Admin-Zugänge",fields:{team_id:"team",email:"email",active:"bool",reset_password:"bool"}};data.member_admins=await listAccounts(env.DB);}return json({definitions:allowed,data,owner});
+    const data=Object.fromEntries(Object.keys(allowed).map((t,i)=>[t,rows[i].results]));if(owner){allowed.member_admins={title:"Manager-Zugänge",fields:{name:"text",email:"email",password:"password",position:"manager_position",active:"bool"}};data.member_admins=await listAccounts(env.DB);}const approvals=await approvalList(env.DB,actor,owner);return json({definitions:allowed,data,owner,approvals});
   }
   if(request.method!=="POST")return json({error:"Methode nicht erlaubt"},405);
   if(request.headers.get("Origin")!==url.origin||request.headers.get("X-DF-Admin")!=="1"||!request.headers.get("Content-Type")?.startsWith("application/json"))return json({error:"Unzulässige Anfrage"},403);
   let body;try{const max=520000;if(Number(request.headers.get("Content-Length"))>max)return json({error:"Anfrage zu groß"},413);const reader=request.body.getReader(),decoder=new TextDecoder();let raw="",size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();return json({error:"Anfrage zu groß"},413);}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();body=JSON.parse(raw);}catch{return json({error:"Ungültige Anfrage"},400);}
-  if(body?.table==="member_admins"){try{const result=await changeAccount(env,actor,body);return json(result,result.status||200);}catch{return json({error:"Konto konnte nicht gespeichert werden. E-Mail oder Teammitglied eventuell bereits vergeben."},400);}}
-  if(!body||!Object.hasOwn(allowed,body.table)||!["save","delete"].includes(body.action))return json({error:"Ungültige Aktion"},400);
-  const table=body.table,id=body.id??null;
-  if(id!==null&&(!Number.isSafeInteger(id)||id<=0))return json({error:"Ungültige ID"},400);
+  if(body?.table==="member_admins"){try{const result=await changeAccount(env,actor,body);return json(result,result.status||200);}catch{return json({error:"Konto konnte nicht gespeichert werden. E-Mail eventuell bereits vergeben."},400);}}
   try{
-    let statement,action,upload=null;
-    const hasImage=Object.hasOwn(definitions[table].fields,"image_url");
-    const oldImage=hasImage&&id!==null?await env.DB.prepare("SELECT image_url FROM "+table+" WHERE id=?").bind(id).first():null;
-    if(id!==null&&hasImage&&!oldImage)return json({error:"Eintrag nicht gefunden"},404);
-    if(body.action==="delete"){
-      if(id===null)return json({error:"ID fehlt"},400);
-      statement=env.DB.prepare("DELETE FROM "+table+" WHERE id=?").bind(id);action="delete";
-    }else{
-      const fields=definitions[table].fields, names=Object.keys(fields);
-      if(!body.values||typeof body.values!=="object")throw Error("Felder fehlen.");
-      const input={...body.values};
-      if(table==="servers"){
-        const type=normalize(input.server_type,"server_type","server_type");
-        if(type==="discord"){input.game="Discord";input.address="";input.port=null;}
-        else{input.discord_url="";if(type==="minecraft")input.game="Minecraft";}
-        if(input.project_slug){const project=await env.DB.prepare("SELECT slug FROM projects WHERE slug=? AND category=?").bind(input.project_slug,input.category).first();if(!project)throw Error("Das gewählte Projekt gehört nicht zur ausgewählten Kategorie.");}
-        if(input.visible&&(type==="discord"?!input.discord_url:!input.address))throw Error(type==="discord"?"Für einen öffentlichen Discord-Server bitte einen Einladungslink eintragen.":"Für einen öffentlichen Gameserver bitte die Server-IP oder den Hostnamen eintragen.");
-      }
-      if(hasImage&&body.image_data){upload=await prepareImage(env.DB,body.image_data);input.image_url=upload.path;}
-      if(hasImage&&localImage(input.image_url)&&!upload&&input.image_url!==oldImage?.image_url)throw Error("Bitte Bild vom Gerät auswählen.");
-      const values=names.map(n=>n==="image_url"&&localImage(input[n])?input[n]:normalize(input[n],fields[n],n));
-      if(id===null){statement=env.DB.prepare("INSERT INTO "+table+" ("+names.join(",")+") VALUES ("+names.map(()=>"?").join(",")+")").bind(...values);action="create";}
-      else {statement=env.DB.prepare("UPDATE "+table+" SET "+names.map(n=>n+"=?").join(",")+(table==="roles"?"":",updated_at=CURRENT_TIMESTAMP")+" WHERE id=?").bind(...values,id);action="update";}
+    if(body?.action==="review"||body?.action==="approve"||body?.action==="reject")return await reviewAction(env,actor,owner,body);
+    if(!body||!Object.hasOwn(allowed,body.table)||!["save","delete"].includes(body.action))return json({error:"Ungültige Aktion"},400);
+    const plan=await planChange(env.DB,body);
+    if(!owner){
+      await env.DB.prepare("INSERT INTO content_approvals(actor,entity,target_id,action,label,payload,before_json,after_json,image_data) VALUES (?,?,?,?,?,?,?,?,?)").bind(actor,plan.table,plan.id,plan.action,plan.label,JSON.stringify(plan.payload),JSON.stringify(plan.before),JSON.stringify(plan.after),plan.imageData).run();
+      return json({ok:true,pending:true});
     }
-    const result=await env.DB.batch([...(upload?[upload.statement]:[]),statement,env.DB.prepare("INSERT INTO audit_log(actor,action,entity,entity_id) VALUES (?,?,?,?)").bind(actor,action,table,id===null?null:String(id))]);
-    if(!result[upload?1:0].meta?.changes)return json({error:"Eintrag nicht gefunden oder unverändert"},404);
-    if(oldImage?.image_url&&(body.action==="delete"||upload||body.values?.image_url!==oldImage.image_url)){try{await removeUnusedImage(env.DB,oldImage.image_url);}catch{}}
+    await applyChange(env.DB,plan,actor);
     return json({ok:true});
   }catch(e){if(e.message?.startsWith("D1_")||e.message?.includes("SQLITE"))return json({error:"Datenbankfehler: Eintrag prüfen, möglicherweise bereits vorhanden."},400);return json({error:e.message||"Speichern fehlgeschlagen"},400);}
+}
+async function approvalList(db,actor,owner){
+ const columns="id,actor,entity,target_id,action,label,status,created_at,reviewed_at";
+ const query=owner?db.prepare("SELECT "+columns+" FROM content_approvals ORDER BY CASE WHEN status='pending' THEN 0 ELSE 1 END,id DESC LIMIT 200"):db.prepare("SELECT "+columns+" FROM content_approvals WHERE actor=? ORDER BY CASE WHEN status='pending' THEN 0 ELSE 1 END,id DESC LIMIT 200").bind(actor);
+ return (await query.all()).results;
+}
+async function planChange(db,body,guard=null){
+ const table=body.table,id=body.id??null;
+ if(!Object.hasOwn(definitions,table)||!["save","delete"].includes(body.action)||id!==null&&(!Number.isSafeInteger(id)||id<=0))throw Error("Ungültiger Eintrag.");
+ const fields=definitions[table].fields,names=Object.keys(fields);
+ const before=id===null?null:await db.prepare("SELECT * FROM "+table+" WHERE id=?").bind(id).first();
+ if(id!==null&&!before)throw Error("Eintrag nicht gefunden.");
+ const payload={table,id,action:body.action};
+ let action,values=[],after=null,upload=null,imageData="";
+ const oldImage=before?.image_url;
+ if(body.action==="delete"){if(id===null)throw Error("ID fehlt.");action="delete";}
+ else{
+  if(!body.values||typeof body.values!=="object")throw Error("Felder fehlen.");
+  const input=Object.fromEntries(names.map(n=>[n,body.values[n]]));
+  payload.values={...input};
+  if(table==="servers"){
+   const type=normalize(input.server_type,"server_type","server_type");
+   if(type==="discord"){input.game="Discord";input.address="";input.port=null;}
+   else{input.discord_url="";if(type==="minecraft")input.game="Minecraft";}
+   if(input.project_slug){const project=await db.prepare("SELECT slug FROM projects WHERE slug=? AND category=?").bind(input.project_slug,input.category).first();if(!project)throw Error("Das gewählte Projekt gehört nicht zur ausgewählten Kategorie.");}
+   if(input.visible&&(type==="discord"?!input.discord_url:!input.address))throw Error(type==="discord"?"Für einen öffentlichen Discord-Server bitte einen Einladungslink eintragen.":"Für einen öffentlichen Gameserver bitte die Server-IP oder den Hostnamen eintragen.");
+  }
+  if(Object.hasOwn(fields,"image_url")&&body.image_data){imageData=body.image_data;upload=await prepareImage(db,imageData,guard);input.image_url=upload.path;}
+  if(Object.hasOwn(fields,"image_url")&&localImage(input.image_url)&&!upload&&input.image_url!==oldImage)throw Error("Bitte Bild vom Gerät auswählen.");
+  values=names.map(n=>n==="image_url"&&localImage(input[n])?input[n]:normalize(input[n],fields[n],n));
+  after=Object.fromEntries(names.map((n,i)=>[n,values[i]]));if(upload)after.image_url="Neuer Bild-Upload";
+  action=id===null?"create":"update";
+ }
+ const label=String(after?.name||after?.title||before?.name||before?.title||definitions[table].title).slice(0,200);
+ return {table,id,action,names,values,before,after,upload,imageData,payload,label,oldImage};
+}
+function mutation(db,p,guard=null){
+ const {table,id,action,names,values}=p;
+ const suffix=guard?" AND "+guard.sql:"",args=guard?guard.args:[];
+ if(action==="delete")return db.prepare("DELETE FROM "+table+" WHERE id=?"+suffix).bind(id,...args);
+ if(action==="create")return db.prepare("INSERT INTO "+table+" ("+names.join(",")+") "+(guard?"SELECT "+names.map(()=>"?").join(",")+" WHERE "+guard.sql:"VALUES ("+names.map(()=>"?").join(",")+")")).bind(...values,...args);
+ return db.prepare("UPDATE "+table+" SET "+names.map(n=>n+"=?").join(",")+(table==="roles"?"":",updated_at=CURRENT_TIMESTAMP")+" WHERE id=?"+suffix).bind(...values,id,...args);
+}
+async function cleanupImage(db,p){if(p.oldImage&&(p.action==="delete"||p.upload||p.after?.image_url!==p.oldImage)){try{await removeUnusedImage(db,p.oldImage);}catch{}}}
+async function applyChange(db,p,actor){
+ const result=await db.batch([...(p.upload?[p.upload.statement]:[]),mutation(db,p),db.prepare("INSERT INTO audit_log(actor,action,entity,entity_id) VALUES (?,?,?,?)").bind(actor,p.action,p.table,p.id===null?null:String(p.id))]);
+ if(!result[p.upload?1:0].meta?.changes)throw Error("Eintrag nicht gefunden oder unverändert.");
+ await cleanupImage(db,p);
+}
+async function reviewAction(env,actor,owner,body){
+ const db=env.DB,id=body.approval_id;
+ if(!Number.isSafeInteger(id)||id<=0)return json({error:"Ungültige Freigabe."},400);
+ const row=await db.prepare("SELECT * FROM content_approvals WHERE id=?").bind(id).first();
+ if(!row||!owner&&row.actor!==actor)return json({error:"Freigabe nicht gefunden."},404);
+ if(body.action==="review")return json({id:row.id,status:row.status,before:JSON.parse(row.before_json),after:JSON.parse(row.after_json),image_data:row.image_data,entity:row.entity,label:row.label,action:row.action,actor:row.actor,created_at:row.created_at});
+ if(!owner)return json({error:"Nur der Master darf Änderungen freigeben."},403);
+ if(row.status!=="pending")return json({error:"Dieser Antrag wurde bereits bearbeitet."},409);
+ if(body.action==="reject"){
+  const r=await db.prepare("UPDATE content_approvals SET status='rejected',reviewer=?,reviewed_at=CURRENT_TIMESTAMP,image_data='' WHERE id=? AND status='pending'").bind(actor,id).run();
+  return r.meta?.changes?json({ok:true}):json({error:"Antrag bereits bearbeitet."},409);
+ }
+ const payload=JSON.parse(row.payload);
+ const token=crypto.randomUUID(),guard={sql:"EXISTS(SELECT 1 FROM content_approvals WHERE id=? AND status='applying' AND claim=?)",args:[id,token]};
+ const p=await planChange(db,{...payload,image_data:row.image_data},guard);
+ const original=JSON.parse(row.before_json);
+ if(JSON.stringify(p.before)!==JSON.stringify(original))return json({error:"Der öffentliche Eintrag wurde inzwischen geändert. Bitte diesen Antrag ablehnen und neu einreichen lassen."},409);
+ // Atomically claim and compare every original column, then apply only under our claim.
+ const keys=original?Object.keys(original):[];
+ if(keys.some(k=>!/^[a-z_]+$/.test(k)))throw Error("Ungültiger Datenstand.");
+ const snapshot=original?" AND EXISTS(SELECT 1 FROM "+p.table+" WHERE "+keys.map(k=>k+" IS ?").join(" AND ")+")":"";
+ const claim=db.prepare("UPDATE content_approvals SET status='applying',claim=? WHERE id=? AND status='pending'"+snapshot).bind(token,id,...keys.map(k=>original[k]));
+ const audit=db.prepare("INSERT INTO audit_log(actor,action,entity,entity_id) SELECT ?,?,?,? WHERE "+guard.sql).bind(actor,"approve:"+p.action,p.table,p.id===null?null:String(p.id),...guard.args);
+ const finish=db.prepare("UPDATE content_approvals SET status='approved',reviewer=?,reviewed_at=CURRENT_TIMESTAMP,image_data='',claim='' WHERE id=? AND status='applying' AND claim=?").bind(actor,id,token);
+ const result=await db.batch([claim,...(p.upload?[p.upload.statement]:[]),mutation(db,p,guard),audit,finish]);
+ if(!result[0].meta?.changes)return json({error:"Antrag oder Eintrag wurde inzwischen geändert."},409);
+ await cleanupImage(db,p);return json({ok:true});
 }

@@ -10,7 +10,7 @@ async function ensureMedia(db){
  await ready;
 }
 export function localImage(path){return typeof path==="string"&&pathPattern.test(path);}
-export async function prepareImage(db,data){
+export async function prepareImage(db,data,guard=null){
  if(typeof data!=="string"||data.length>Math.ceil(MAX/3)*4+40)throw Error("Bild ist zu groß.");
  const match=/^data:(image\/(?:webp|png|jpeg));base64,([A-Za-z0-9+/]+={0,2})$/.exec(data);
  if(!match)throw Error("Nur JPG, PNG und WebP werden unterstützt.");
@@ -21,7 +21,7 @@ export async function prepareImage(db,data){
  if(!valid)throw Error("Ungültiges Bildformat.");
  await ensureMedia(db);
  const id=crypto.randomUUID();
- return {path:"/media/"+id,statement:db.prepare("INSERT INTO media_images(id,mime,content) VALUES (?,?,?)").bind(id,mime,content)};
+ return {path:"/media/"+id,statement:guard?db.prepare("INSERT INTO media_images(id,mime,content) SELECT ?,?,? WHERE "+guard.sql).bind(id,mime,content,...guard.args):db.prepare("INSERT INTO media_images(id,mime,content) VALUES (?,?,?)").bind(id,mime,content)};
 }
 function refs(tables,publicOnly){return tables.map(t=>"EXISTS(SELECT 1 FROM "+t+" WHERE image_url=?"+(publicOnly?" AND visible=1"+(t==="news"?" AND (published_at IS NULL OR datetime(published_at)<=CURRENT_TIMESTAMP)":""):"")+")").join(" OR ");}
 export async function mediaRoute(request,env){
@@ -33,7 +33,7 @@ export async function mediaRoute(request,env){
  const visible=await db.prepare("SELECT ("+refs(tables,true)+") AS ok").bind(...tables.map(()=>path)).first();
  if(!visible?.ok){
   const actor=await passwordActor(request,env);if(!actor)return notFound();
-  const allowed=isOwner(actor,env)?tables:tables.filter(t=>t!=="team");
+  const allowed=tables;
   const permitted=await db.prepare("SELECT ("+refs(allowed,false)+") AS ok").bind(...allowed.map(()=>path)).first();
   if(!permitted?.ok)return notFound();
  }
