@@ -22,11 +22,11 @@ export async function ensureV2(db){
    db.prepare("CREATE TABLE IF NOT EXISTS member_admin_sessions (token_hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES member_admins(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL)")
   ]);
   await db.prepare("UPDATE servers SET server_type=CASE WHEN lower(game) LIKE '%minecraft%' THEN 'minecraft' WHEN lower(game)='discord' OR (category='serverschmiede' AND coalesce(address,'')='') THEN 'discord' ELSE 'gameserver' END WHERE server_type=''").run();
-    // Seed the three named communities once; never restore deleted entries.
-  const seedKey="community_seed_20261213";
+  // One-time cleanup of untouched sample entries. Never seed server listings again.
+  const cleanupKey="remove_unused_server_examples_v1";
   await db.batch([
-   ...["Sturmhalle","Donnerfaust Interactive","Vyrion"].map((name,i)=>db.prepare("INSERT INTO servers(name,category,game,server_type,sort_order,visible) SELECT ?,'serverschmiede','Discord','discord',?,1 WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key=?) AND NOT EXISTS (SELECT 1 FROM servers WHERE lower(name)=lower(?) AND category='serverschmiede')").bind(name,10+i*10,seedKey,name)),
-   db.prepare("INSERT INTO settings(key,value) VALUES (?, '1') ON CONFLICT(key) DO NOTHING").bind(seedKey)
+   db.prepare("DELETE FROM servers WHERE category='serverschmiede' AND server_type='discord' AND ((name='Donnerfaust Interactive' AND sort_order=20) OR (name='Vyrion' AND sort_order=30)) AND game='Discord' AND description='' AND details='' AND discord_url='' AND address='' AND port IS NULL AND url='' AND image_url='' AND project_slug='' AND status='unbekannt' AND EXISTS (SELECT 1 FROM settings WHERE key='community_seed_20261213') AND NOT EXISTS (SELECT 1 FROM settings WHERE key=?)").bind(cleanupKey),
+   db.prepare("INSERT INTO settings(key,value) VALUES (?, '1') ON CONFLICT(key) DO NOTHING").bind(cleanupKey)
   ]);
   const priceSeed="service_seed_20261213";
   const services=[
