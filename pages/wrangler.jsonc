@@ -1,0 +1,19 @@
+{
+  "name": "donnerfaust",
+  "compatibility_date": "2026-12-12",
+  "pages_build_output_dir": "./dist",
+  "env": {
+    "production": {
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "donnerfaust-interactive-db",
+          "database_id": "859a8007-2a53-4c23-86db-7a1c78b6a6bd"
+        }
+      ]
+    },
+    "preview": {
+      "d1_databases": []
+    }
+  }
+}
