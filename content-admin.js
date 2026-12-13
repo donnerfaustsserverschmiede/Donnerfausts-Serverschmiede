@@ -72,7 +72,12 @@ export async function adminRoute(request,env,html){
   if(url.pathname!=="/admin/api")return json({error:"Nicht gefunden"},404);
   if(request.method==="GET"){
     const rows=await env.DB.batch(Object.keys(allowed).map(t=>env.DB.prepare("SELECT * FROM "+t+" ORDER BY "+order(t)+" LIMIT 1000")));
-    const data=Object.fromEntries(Object.keys(allowed).map((t,i)=>[t,rows[i].results]));if(owner){allowed.member_admins={title:"Manager-Zugänge",fields:{name:"text",email:"email",password:"password",position:"manager_position",active:"bool"}};data.member_admins=await listAccounts(env.DB);}const approvals=await approvalList(env.DB,actor,owner);return json({definitions:allowed,data,owner,approvals});
+    const data=Object.fromEntries(Object.keys(allowed).map((t,i)=>[t,rows[i].results]));
+    const accounts=await listAccounts(env.DB);
+    if(owner){allowed.member_admins={title:"Manager-Zugänge",fields:{name:"text",email:"email",password:"password",position:"manager_position",active:"bool"}};data.member_admins=accounts;}
+    const administrators=administratorDirectory(accounts,actor,env,owner);
+    const approvals=await approvalList(env.DB,actor,owner);
+    return json({definitions:allowed,data,owner,approvals,administrators});
   }
   if(request.method!=="POST")return json({error:"Methode nicht erlaubt"},405);
   if(request.headers.get("Origin")!==url.origin||request.headers.get("X-DF-Admin")!=="1"||!request.headers.get("Content-Type")?.startsWith("application/json"))return json({error:"Unzulässige Anfrage"},403);
@@ -89,6 +94,11 @@ export async function adminRoute(request,env,html){
     await applyChange(env.DB,plan,actor);
     return json({ok:true});
   }catch(e){if(e.message?.startsWith("D1_")||e.message?.includes("SQLITE"))return json({error:"Datenbankfehler: Eintrag prüfen, möglicherweise bereits vorhanden."},400);return json({error:e.message||"Speichern fehlgeschlagen"},400);}
+}
+function administratorDirectory(accounts,actor,env,owner){
+ const master={name:"Donnerfaust",position:"master",active:1,self:owner};
+ if(owner)master.email=(env.ADMIN_EMAIL||"donnerfaustsserverschmiede@gmail.com").trim().toLowerCase();
+ return [master,...accounts.filter(a=>owner||a.active).map(a=>({name:a.name,position:"manager",active:a.active,self:a.email===actor,...(owner?{id:a.id,email:a.email}:a.email===actor?{email:a.email}:{})}))];
 }
 async function approvalList(db,actor,owner){
  const columns="id,actor,entity,target_id,action,label,status,created_at,reviewed_at";
