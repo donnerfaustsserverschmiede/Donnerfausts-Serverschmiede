@@ -32,6 +32,12 @@ export async function ensureV2(db){
     db.prepare("INSERT OR IGNORE INTO manager_sessions(token_hash,account_id,expires_at) SELECT s.token_hash,s.account_id,s.expires_at FROM member_admin_sessions s JOIN manager_accounts a ON a.id=s.account_id WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key='manager_migration_v1')"),
     db.prepare("INSERT INTO settings(key,value) VALUES ('manager_migration_v1','1') ON CONFLICT(key) DO NOTHING")
   ]);
+  // Fill missing editorial text once; preserve all existing content and visibility.
+  await db.batch([
+   db.prepare("UPDATE projects SET details=?,updated_at=CURRENT_TIMESTAMP WHERE slug=? AND trim(details)='' AND NOT EXISTS (SELECT 1 FROM settings WHERE key='editorial_projects_v1')").bind("Mafivera ist ein Strategiespiel rund um Wirtschaft, Produktion, Handel und den Aufbau einer eigenen Organisation. Spieler verwalten Ressourcen und Gebäude, entwickeln Produktionsketten und treffen wirtschaftliche Entscheidungen.\n\nIm Mittelpunkt stehen der langfristige Aufbau, die Zusammenarbeit innerhalb von Familien sowie der Handel mit anderen Spielern. Das Spiel ist als Android-Projekt entstanden. Feedback und Tests helfen uns, bestehende Funktionen weiterzuentwickeln und Fehler zu beheben.\n\nInformationen zum aktuellen Spielstand und zum Download werden auf dieser Projektseite vom Team gepflegt.","mafivera"),
+   db.prepare("UPDATE projects SET details=?,updated_at=CURRENT_TIMESTAMP WHERE slug=? AND trim(details)='' AND NOT EXISTS (SELECT 1 FROM settings WHERE key='editorial_projects_v1')").bind("Vyrion ist unser mittelalterliches Minecraft-Projekt, das Drachen, gemeinschaftlichen Aufbau und eine von Spielern geprägte Wirtschaft miteinander verbindet. Die Welt ist für Minecraft Java mit NeoForge 1.21.1 konzipiert.\n\nGeplant ist eine geschützte zentrale Anlaufstelle mit Händlern und einem Marktplatz. In der Spielwelt können Spieler Ressourcen sammeln, bauen, handeln und eigene Abenteuer erleben. Drachen sind ein wesentlicher Teil des Spielkonzepts. Smaragde dienen als Handelswährung.\n\nVyrion befindet sich im Aufbau. Freigegebene Informationen zum Serverzugang, Regeln und weiteren Entwicklungen werden hier ergänzt.","vyrion"),
+   db.prepare("INSERT INTO settings(key,value) VALUES ('editorial_projects_v1','1') ON CONFLICT(key) DO NOTHING")
+  ]);
   // One-time cleanup of untouched sample entries. Never seed server listings again.
   const cleanupKey="remove_unused_server_examples_v1";
   await db.batch([
