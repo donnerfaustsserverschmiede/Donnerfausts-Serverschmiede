@@ -1,0 +1,42 @@
+name: Website runtime checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/embed-public-html.mjs
+      - run: node --test tests/worker.test.mjs
+  live:
+    needs: runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check Cloudflare deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://donnerfausts-interactive.donnergardfollowers.workers.dev
+          for i in {1..10}; do
+            code=$(curl -sS --max-time 10 -o version.json -w '%{http_code}' "$base/api/version" || true)
+            if [[ "$code" == "200" ]] && grep -q '"version":"2.9.1"' version.json; then break; fi
+            echo "Version check $i: $code"
+            if [[ "$i" == 10 ]]; then exit 1; fi
+            sleep 10
+          done
+          for path in / /interactive /interactive/mafivera /interactive/axt-und-klaue /interactive/vyrion /api/health /api/content; do
+            code=$(curl -sS --max-time 15 -o response.txt -w '%{http_code}' "$base$path" || true)
+            echo "$path HTTP $code"
+            [[ "$code" == "200" ]]
+            if [[ "$path" == /api/content ]]; then
+              python3 -c 'import json; d=json.load(open("response.txt")); assert any(p["slug"]=="axt-und-klaue" for p in d["projects"])'
+            fi
+          done

@@ -17,6 +17,6 @@
   ],
   "keep_vars": true,
   "build": {
-    "command": "mkdir -p dist && cp index.html donnerfaust-logo.webp dist/"
+    "command": "node scripts/embed-public-html.mjs && mkdir -p dist && cp index.html donnerfaust-logo.webp dist/"
   }
 }

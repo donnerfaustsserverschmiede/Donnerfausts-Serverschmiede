@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+node ../scripts/embed-public-html.mjs
 rm -rf dist
 mkdir -p dist
 cp ../index.html ../donnerfaust-logo.webp dist/

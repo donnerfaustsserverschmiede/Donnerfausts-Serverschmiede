@@ -1,3 +1,4 @@
+import publicHtml from "./public-html.js";
 import {mediaRoute} from "./media.js";
 import {publicContent,adminRoute} from "./content-admin.js";
 import adminHtml from "./admin-ui.js";
@@ -38,7 +39,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/media/")) {try{return await mediaRoute(request,env);}catch{return new Response("Bild nicht verfügbar",{status:503,headers:{"Cache-Control":"no-store"}});}}
-    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"2.9",gameDownloads:true,mafiveraDeveloper:true,homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true,community:true,categoryOnlyNavigation:true,directLinks:true,discordLandingButtons:true,managerApprovals:true,administratorDirectory:true,editorialRedesign:true,pagesReady:true});
+    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"2.9.1",directHtmlDelivery:true,gameDownloads:true,mafiveraDeveloper:true,homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true,community:true,categoryOnlyNavigation:true,directLinks:true,discordLandingButtons:true,managerApprovals:true,administratorDirectory:true,editorialRedesign:true,pagesReady:true});
     if (url.pathname === "/api/health") {
       if (request.method !== "GET") return new Response(null,{status:405,headers:{Allow:"GET"}});
       try {
@@ -69,10 +70,16 @@ export default {
     if (url.pathname.startsWith("/api/")) return new Response("Not found",{status:404});
     if(request.method!=="GET"&&request.method!=="HEAD")return new Response("Method not allowed",{status:405});
     if(url.pathname==="/"||/^\/(serverschmiede|interactive|community|partner|ueber-uns|kontakt)(\/[^/]+)*\/?$/.test(url.pathname)){
-      const page=await env.ASSETS.fetch(new Request(new URL("/",url),request));
-      const headers=new Headers(page.headers);headers.set("Cache-Control","no-store");
-      return new Response(page.body,{status:page.status,statusText:page.statusText,headers});
+      // Serve the public HTML directly. A missing or misconfigured ASSETS binding
+      // must not take down the website or its project routes.
+      return new Response(request.method==="HEAD"?null:publicHtml,{status:200,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
     }
-    return env.ASSETS.fetch(request);
+    try {
+      if(!env.ASSETS?.fetch)return new Response("Datei nicht verfügbar",{status:404});
+      return await env.ASSETS.fetch(request);
+    } catch(error) {
+      console.error("Static asset delivery failed",url.pathname,error);
+      return new Response("Datei momentan nicht verfügbar",{status:503,headers:{"Cache-Control":"no-store"}});
+    }
   }
 };
