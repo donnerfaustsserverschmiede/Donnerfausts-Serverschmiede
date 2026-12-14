@@ -1,6 +1,8 @@
 import {mediaRoute} from "./media.js";
 import {publicContent,adminRoute} from "./content-admin.js";
 import adminHtml from "./admin-ui.js";
+import {mafiveraAdmin} from "./mafivera-admin.js";
+import {gameRoute} from "./game-downloads.js";
 // Fixed, additive schema initialization. No request data enters SQL.
 const schema = [
   "CREATE TABLE IF NOT EXISTS roles (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, sort_order INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)))",
@@ -36,7 +38,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/media/")) {try{return await mediaRoute(request,env);}catch{return new Response("Bild nicht verfügbar",{status:503,headers:{"Cache-Control":"no-store"}});}}
-    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"2.8",homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true,community:true,categoryOnlyNavigation:true,directLinks:true,discordLandingButtons:true,managerApprovals:true,administratorDirectory:true,editorialRedesign:true,pagesReady:true});
+    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"2.9",gameDownloads:true,mafiveraDeveloper:true,homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true,community:true,categoryOnlyNavigation:true,directLinks:true,discordLandingButtons:true,managerApprovals:true,administratorDirectory:true,editorialRedesign:true,pagesReady:true});
     if (url.pathname === "/api/health") {
       if (request.method !== "GET") return new Response(null,{status:405,headers:{Allow:"GET"}});
       try {
@@ -53,6 +55,8 @@ export default {
         return json({database:"connected",schema:"unavailable"},503);
       }
     }
+    if (url.pathname === "/admin/mafivera" || url.pathname.startsWith("/admin/mafivera/")) {try{return await mafiveraAdmin(request,env);}catch{return json({error:"Entwicklerbereich nicht verfügbar"},503);}}
+    if (/^\/api\/(download|game-version)\/(mafivera|axt-und-klaue)$/.test(url.pathname)) return gameRoute(request);
     if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {
       try { return await adminRoute(request,env,adminHtml); }
       catch { return json({error:"Verwaltung derzeit nicht verfügbar"},503); }

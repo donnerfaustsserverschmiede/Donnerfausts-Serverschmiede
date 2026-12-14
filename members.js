@@ -38,6 +38,12 @@ export async function ensureV2(db){
    db.prepare("UPDATE projects SET details=?,updated_at=CURRENT_TIMESTAMP WHERE slug=? AND trim(details)='' AND NOT EXISTS (SELECT 1 FROM settings WHERE key='editorial_projects_v1')").bind("Vyrion ist unser mittelalterliches Minecraft-Projekt, das Drachen, gemeinschaftlichen Aufbau und eine von Spielern geprägte Wirtschaft miteinander verbindet. Die Welt ist für Minecraft Java mit NeoForge 1.21.1 konzipiert.\n\nGeplant ist eine geschützte zentrale Anlaufstelle mit Händlern und einem Marktplatz. In der Spielwelt können Spieler Ressourcen sammeln, bauen, handeln und eigene Abenteuer erleben. Drachen sind ein wesentlicher Teil des Spielkonzepts. Smaragde dienen als Handelswährung.\n\nVyrion befindet sich im Aufbau. Freigegebene Informationen zum Serverzugang, Regeln und weiteren Entwicklungen werden hier ergänzt.","vyrion"),
    db.prepare("INSERT INTO settings(key,value) VALUES ('editorial_projects_v1','1') ON CONFLICT(key) DO NOTHING")
   ]);
+  const gameSeed="interactive_games_20261214";
+  await db.batch([
+    db.prepare("INSERT INTO projects(slug,category,name,description,details,status,url,sort_order,visible) SELECT ?,?,?,?,?,?,?,?,1 WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key=?) ON CONFLICT(slug) DO NOTHING").bind("axt-und-klaue","interactive","Axt & Klaue","Nordisches rundenbasiertes Strategiespiel mit steinernen Wikingerfiguren, Drachen und Schiffsgefechten.","Zwei Clans kämpfen um die Vorherrschaft auf einem 15 × 15 Felder großen Inselspielbrett. Erobere neutrale Figuren, transportiere Krieger auf Schiffen und setze deine Kriegsaxt strategisch ein. Die Android-Alpha enthält ein lokales Duell, ein 3D-Spielfeld und drehbare Kamera. Singleplayer, Online-Multiplayer und Cloudflare-Anbindung sind in Entwicklung.","Android-Alpha","https://github.com/donnerfaustsserverschmiede/Democrat---The-Game/releases",15,gameSeed),
+    db.prepare("UPDATE projects SET sort_order=CASE slug WHEN 'mafivera' THEN 10 WHEN 'axt-und-klaue' THEN 15 WHEN 'vyrion' THEN 20 END WHERE category='interactive' AND slug IN ('mafivera','axt-und-klaue','vyrion') AND NOT EXISTS (SELECT 1 FROM settings WHERE key=?)").bind(gameSeed),
+    db.prepare("INSERT INTO settings(key,value) VALUES (?, '1') ON CONFLICT(key) DO NOTHING").bind(gameSeed)
+  ]);
   // One-time cleanup of untouched sample entries. Never seed server listings again.
   const cleanupKey="remove_unused_server_examples_v1";
   await db.batch([
