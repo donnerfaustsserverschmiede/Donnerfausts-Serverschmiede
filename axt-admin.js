@@ -1,3 +1,4 @@
+import {frameSizeScript,embeddedHtml,embeddedHeaders} from "./developer-embed.js";
 import {passwordActor} from "./password-auth.js";
 import {isOwner} from "./members.js";
 import {gameRelease} from "./game-downloads.js";
@@ -40,6 +41,8 @@ case "diagnose":{const r=await latest();const results=[{area:"D1",status:"OK",de
 await db.batch([...statements,audit(db,b.action,detail)]);}
 async function limitedJson(request){const reader=request.body?.getReader();if(!reader)throw Error("Anfrage fehlt");let size=0,raw="";const dec=new TextDecoder();while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>64000){await reader.cancel();throw Error("Anfrage zu groß")}raw+=dec.decode(value,{stream:true})}return JSON.parse(raw+dec.decode())}
 export async function axtAdmin(request,env){const url=new URL(request.url),actor=await passwordActor(request,env);if(!actor)return json({error:"Website-Anmeldung erforderlich."},401);if(!isOwner(actor,env))return json({error:"Nur das Masterkonto hat Zugang."},403);
+ if(url.pathname==="/admin/axt-und-klaue/embed-size.js"){if(request.method!=="GET")return json({error:"Methode nicht erlaubt"},405);return new Response(frameSizeScript,{headers:{...headers,"Content-Type":"application/javascript; charset=utf-8"}});}
+ if(url.pathname==="/admin/axt-und-klaue/embed"){if(request.method!=="GET")return json({error:"Methode nicht erlaubt"},405);return new Response(embeddedHtml(html,"axt-und-klaue","body{padding:8px}main>header{display:none}"),{headers:{...embeddedHeaders(headers),"Content-Type":"text/html; charset=utf-8"}});}
  if(url.pathname==="/admin/axt-und-klaue"||url.pathname==="/admin/axt-und-klaue/"){if(request.method!=="GET")return json({error:"Methode nicht erlaubt"},405);return new Response(html,{headers:{...headers,"Content-Type":"text/html; charset=utf-8"}})}
  if(url.pathname==="/admin/axt-und-klaue/ui.js"){if(request.method!=="GET")return json({error:"Methode nicht erlaubt"},405);return new Response(client,{headers:{...headers,"Content-Type":"application/javascript; charset=utf-8"}})}
  if(url.pathname!=="/admin/axt-und-klaue/api")return json({error:"Nicht gefunden"},404);

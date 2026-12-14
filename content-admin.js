@@ -64,7 +64,7 @@ export async function adminRoute(request,env,html){
   }
   if(url.pathname==="/admin"||url.pathname==="/admin/"){
     if(request.method!=="GET")return json({error:"Methode nicht erlaubt"},405);
-    return new Response(html,{headers:{...headers,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https: blob: data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
+    return new Response(html,{headers:{...headers,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src https: blob: data:; frame-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
   }
   await ensureV2(env.DB);
   const owner=isOwner(actor,env);
