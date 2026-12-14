@@ -27,7 +27,7 @@ jobs:
           base=https://donnerfausts-interactive.donnergardfollowers.workers.dev
           for i in {1..10}; do
             code=$(curl -sS --max-time 10 -o version.json -w '%{http_code}' "$base/api/version" || true)
-            if [[ "$code" == "200" ]] && grep -q '"version":"2.9.3"' version.json; then break; fi
+            if [[ "$code" == "200" ]] && grep -q '"version":"2.9.4"' version.json; then break; fi
             echo "Version check $i: $code"
             if [[ "$i" == 10 ]]; then exit 1; fi
             sleep 10
