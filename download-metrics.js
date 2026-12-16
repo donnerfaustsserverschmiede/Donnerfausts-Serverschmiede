@@ -1,7 +1,7 @@
 // Counters are provider-reported download events, not unique people, installs,
 // visits or button clicks. Only aggregates are retained in the website D1.
 const STEP=15*60*1000, DAY=24*60*60*1000;
-const GH_API="https://api.github.com/repos/donnerfaustsserverschmiede/Democrat---The-Game/releases";
+const GH_API="https://api.github.com/repos/donnerfaustsserverschmiede/Axt-und-Klaue/releases";
 const ITCH_API="https://api.itch.io/profile/games";
 const count=v=>Number.isSafeInteger(v)&&v>=0;
 const ids=["axt-github","axt-itch","mafivera-itch"];

@@ -154,7 +154,7 @@ test("Only the Website Master can manage ingame player roles, timeouts and bans;
 test("Axt Android, iOS and browser entry points use the existing production server and store",()=>{assert.match(html,/external\("Im Browser spielen \(PC\)","\/axt-und-klaue"/);assert.match(html,/external\("iPhone \/ iPad installieren","\/axt-und-klaue\/ios"/);assert.match(html,/Android herunterladen \(itch.io\)/);assert.doesNotMatch(html,/PC-App installieren|\?install=1/);assert.match(html,/ANDROID · iOS · BROWSER · CROSSPLAY/);});
 
 test("branded game launch aliases preserve the original game origin and never redirect to user-supplied URLs",async()=>{
- const target="https://democrat---the-game.donnergardfollowers.workers.dev/";
+ const target="https://axt-und-klaue.donnergardfollowers.workers.dev/";
  for(const [path,destination] of [["/axt-und-klaue",target],["/axt-und-klaue/",target],["/axt-und-klaue/ios",target+"?install=ios"]]){
   for(const method of ["GET","HEAD"]){
    const res=await worker.fetch(new Request(origin+path+"?next=https://example.invalid",{method}),{});

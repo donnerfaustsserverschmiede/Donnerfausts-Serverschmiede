@@ -23,7 +23,7 @@
   "services": [
     {
       "binding": "AXT_GAME",
-      "service": "democrat---the-game"
+      "service": "axt-und-klaue"
     }
   ],
   "keep_vars": true,

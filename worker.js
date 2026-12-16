@@ -46,7 +46,7 @@ export default {
     const axtLaunch=url.pathname.match(/^\/axt-und-klaue(?:\/(ios))?\/?$/);
     if(axtLaunch){
       if(request.method!=="GET"&&request.method!=="HEAD")return new Response(null,{status:405,headers:{Allow:"GET, HEAD"}});
-      const location="https://democrat---the-game.donnergardfollowers.workers.dev/"+(axtLaunch[1]==="ios"?"?install=ios":"");
+      const location="https://axt-und-klaue.donnergardfollowers.workers.dev/"+(axtLaunch[1]==="ios"?"?install=ios":"");
       // Fixed destination, no user-controlled query or credentials forwarded.
       return new Response(null,{status:302,headers:{Location:location,"Cache-Control":"no-store"}});
     }
