@@ -8,7 +8,7 @@ test("HTML source matches embedded public page",()=>assert.equal(html,readFileSy
 test("home and game routes work even when ASSETS and DB are absent",async()=>{for(const path of ["/","/interactive","/interactive/mafivera","/interactive/axt-und-klaue","/interactive/vyrion"]){const res=await worker.fetch(new Request(origin+path),{});assert.equal(res.status,200);assert.match(res.headers.get("content-type"),/text\/html/);assert.match(await res.text(),/Donnerfaust/);}});
 test("throwing asset binding does not affect public HTML",async()=>{const res=await worker.fetch(new Request(origin),{ASSETS:{fetch(){throw Error("unavailable")}}});assert.equal(res.status,200);});
 test("HEAD works without a body",async()=>{const res=await worker.fetch(new Request(origin,{method:"HEAD"}),{});assert.equal(res.status,200);assert.equal(await res.text(),"");});
-test("version and health remain separate",async()=>{const version=await worker.fetch(new Request(origin+"/api/version"),{});assert.equal((await version.json()).version,"2.9.6");const health=await worker.fetch(new Request(origin+"/api/health"),{});assert.equal(health.status,503);});
+test("version and health remain separate",async()=>{const version=await worker.fetch(new Request(origin+"/api/version"),{});assert.equal((await version.json()).version,"2.9.7");const health=await worker.fetch(new Request(origin+"/api/health"),{});assert.equal(health.status,503);});
 test("admin assets cannot be read without authentication",async()=>{const res=await worker.fetch(new Request(origin+"/admin/mafivera/assets/mafivera-developer.js"),{});assert.equal(res.status,401);});
 test("Mafivera website links to itch.io and old download redirects to the store",async()=>{assert.match(html,/external\("Auf itch\.io herunterladen","https:\/\/tdonnerfaust\.itch\.io\/mafivera"/);const res=await worker.fetch(new Request(origin+"/api/download/mafivera"),{});assert.equal(res.status,302);assert.equal(res.headers.get("location"),"https://tdonnerfaust.itch.io/mafivera");assert.equal(res.headers.get("cache-control"),"no-store");});
 
@@ -126,3 +126,27 @@ test("scheduled snapshots persist only aggregate counts, support both stores and
 });
 
 test("Axt website links to itch.io and old download redirects to the store",async()=>{assert.match(html,/external\("Auf itch\.io herunterladen","https:\/\/tdonnerfaust\.itch\.io\/axt-und-klaue"/);assert.doesNotMatch(html,/Alle Testversionen/);const res=await worker.fetch(new Request(origin+"/api/download/axt-und-klaue"),{});assert.equal(res.status,302);assert.equal(res.headers.get("location"),"https://tdonnerfaust.itch.io/axt-und-klaue");assert.equal(res.headers.get("cache-control"),"no-store");});
+
+test("Only the Website Master can manage ingame player roles, timeouts and bans; game measures appear in the same audit",async()=>{
+ const {db,sql}=sqliteD1();const M=await import("../axt-moderation.js");
+ try{
+  sql.exec("CREATE TABLE accounts(id TEXT PRIMARY KEY, login_name TEXT, email TEXT, password_hash TEXT, password_salt TEXT, profile_json TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+  for(const id of ["mod","admin","p"])sql.prepare("INSERT INTO accounts(id,login_name,email,password_hash,password_salt,profile_json) VALUES(?,?,?,?,?,?)").run(id,"Name "+id,"secret@example.invalid","hidden","hidden","{}");
+  const authDB={prepare(){return {bind(){return this},async first(){return {expires_at:9999999999}}}}};
+  const env={DB:authDB,AXT_DB:db,ADMIN_PASSWORD:"test-only-password-123"};
+  const opts={headers:{Cookie:"__Host-df_session="+"a".repeat(64)}};
+  const request=async(route,body,auth=true,csrf=true)=>{const headers=auth?{...opts.headers}:{};if(body&&csrf)Object.assign(headers,{Origin:origin,"X-DF-Admin":"1","Content-Type":"application/json"});const r=await worker.fetch(new Request(origin+"/admin/axt-und-klaue/"+route,{method:body?"POST":"GET",headers,...(body?{body:JSON.stringify(body)}:{})}),env);return {status:r.status,data:await r.json()}};
+  assert.equal((await request("moderation-audit",null,false)).status,401);
+  assert.equal((await request("moderation",{action:"role",targetId:"mod",role:"moderator",reason:"Team ernannt"},true,false)).status,403);
+  assert.equal((await request("moderation",{action:"role",targetId:"mod",role:"moderator",reason:"Team ernannt"})).status,200);
+  assert.equal((await request("moderation",{action:"role",targetId:"admin",role:"admin",reason:"Team ernannt"})).status,200);
+  assert.equal((await M.applyModeration(db,{id:"mod",name:"Name mod"},{action:"timeout",targetId:"p",minutes:15,reason:"Spam"})).status,200);
+  const list=await request("players?q=Name");assert.equal(list.status,200);assert.equal(list.data.players.find(p=>p.id==="mod").role,"moderator");assert.ok(list.data.players.find(p=>p.id==="p").timeoutUntil>0);assert.equal(list.data.players[0].email,undefined);
+  const read=await request("moderation-audit");assert.equal(read.data.total,3);assert.equal(read.data.events[0].actorName,"Name mod");assert.equal(read.data.events[0].targetName,"Name p");assert.equal(read.data.events[0].reason,"Spam");
+  assert.equal((await request("moderation",{action:"ban",targetId:"p",minutes:-1,reason:"Schwerer Regelverstoß"})).status,200);
+  assert.equal((await request("moderation?id=p")).data.player.banUntil,-1);
+  assert.equal((await request("moderation",{action:"unban",targetId:"p",reason:"Sperre geprüft"})).status,200);
+  assert.equal((await request("moderation?id=p")).data.player.banUntil,0);
+  assert.equal((await request("moderation-audit")).data.total,5);
+ }finally{sql.close()}
+});
