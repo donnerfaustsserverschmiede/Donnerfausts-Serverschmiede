@@ -150,3 +150,5 @@ test("Only the Website Master can manage ingame player roles, timeouts and bans;
   assert.equal((await request("moderation-audit")).data.total,5);
  }finally{sql.close()}
 });
+
+test("Axt PC and Android entry points use the existing production server and store",()=>{assert.match(html,/external\("Am PC spielen","https:\/\/democrat---the-game\.donnergardfollowers\.workers\.dev\//);assert.match(html,/external\("PC-App installieren","https:\/\/democrat---the-game\.donnergardfollowers\.workers\.dev\/\?install=1"/);assert.match(html,/ANDROID & PC · CROSSPLAY · KOSTENLOS/);});
