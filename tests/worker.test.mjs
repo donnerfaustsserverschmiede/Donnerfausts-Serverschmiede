@@ -10,7 +10,7 @@ test("throwing asset binding does not affect public HTML",async()=>{const res=aw
 test("HEAD works without a body",async()=>{const res=await worker.fetch(new Request(origin,{method:"HEAD"}),{});assert.equal(res.status,200);assert.equal(await res.text(),"");});
 test("version and health remain separate",async()=>{const version=await worker.fetch(new Request(origin+"/api/version"),{});assert.equal((await version.json()).version,"2.9.5");const health=await worker.fetch(new Request(origin+"/api/health"),{});assert.equal(health.status,503);});
 test("admin assets cannot be read without authentication",async()=>{const res=await worker.fetch(new Request(origin+"/admin/mafivera/assets/mafivera-developer.js"),{});assert.equal(res.status,401);});
-test("Mafivera download redirects to existing APK",async()=>{const res=await worker.fetch(new Request(origin+"/api/download/mafivera"),{});assert.equal(res.status,302);assert.equal(res.headers.get("location"),"https://mafivera-game.onrender.com/MAFIVERA-Android.apk");});
+test("Mafivera website links to itch.io and old download redirects to the store",async()=>{assert.match(html,/external\("Auf itch\.io herunterladen","https:\/\/tdonnerfaust\.itch\.io\/mafivera"/);const res=await worker.fetch(new Request(origin+"/api/download/mafivera"),{});assert.equal(res.status,302);assert.equal(res.headers.get("location"),"https://tdonnerfaust.itch.io/mafivera");assert.equal(res.headers.get("cache-control"),"no-store");});
 
 import {validateAxtAction} from "../axt-admin.js";
 test("Axt developer routes require authentication",async()=>{for(const path of ["/admin/axt-und-klaue","/admin/axt-und-klaue/ui.js","/admin/axt-und-klaue/api"]){const res=await worker.fetch(new Request(origin+path),{});assert.equal(res.status,401);}});
