@@ -8,7 +8,7 @@ test("HTML source matches embedded public page",()=>assert.equal(html,readFileSy
 test("home and game routes work even when ASSETS and DB are absent",async()=>{for(const path of ["/","/interactive","/interactive/mafivera","/interactive/axt-und-klaue","/interactive/vyrion"]){const res=await worker.fetch(new Request(origin+path),{});assert.equal(res.status,200);assert.match(res.headers.get("content-type"),/text\/html/);assert.match(await res.text(),/Donnerfaust/);}});
 test("throwing asset binding does not affect public HTML",async()=>{const res=await worker.fetch(new Request(origin),{ASSETS:{fetch(){throw Error("unavailable")}}});assert.equal(res.status,200);});
 test("HEAD works without a body",async()=>{const res=await worker.fetch(new Request(origin,{method:"HEAD"}),{});assert.equal(res.status,200);assert.equal(await res.text(),"");});
-test("version and health remain separate",async()=>{const version=await worker.fetch(new Request(origin+"/api/version"),{});assert.equal((await version.json()).version,"2.9.4");const health=await worker.fetch(new Request(origin+"/api/health"),{});assert.equal(health.status,503);});
+test("version and health remain separate",async()=>{const version=await worker.fetch(new Request(origin+"/api/version"),{});assert.equal((await version.json()).version,"2.9.5");const health=await worker.fetch(new Request(origin+"/api/health"),{});assert.equal(health.status,503);});
 test("admin assets cannot be read without authentication",async()=>{const res=await worker.fetch(new Request(origin+"/admin/mafivera/assets/mafivera-developer.js"),{});assert.equal(res.status,401);});
 test("Mafivera download redirects to existing APK",async()=>{const res=await worker.fetch(new Request(origin+"/api/download/mafivera"),{});assert.equal(res.status,302);assert.equal(res.headers.get("location"),"https://mafivera-game.onrender.com/MAFIVERA-Android.apk");});
 
@@ -25,3 +25,25 @@ test("developer embeds are master-protected and only frameable by their own orig
 
 import {isAllowedMafiveraRpc} from "../mafivera-proxy.js";
 test("Mafivera proxy denies anonymous callers and arbitrary RPCs",async()=>{assert.equal(isAllowedMafiveraRpc("mtrw_master_developer_metrics"),true);assert.equal(isAllowedMafiveraRpc("mtrw_developer_session_open"),false);assert.equal(isAllowedMafiveraRpc("arbitrary_rpc"),false);for(const route of ["connect","rpc"]){const res=await worker.fetch(new Request(origin+"/admin/mafivera/"+route,{method:"POST",body:"{}"}),{});assert.equal(res.status,401);}});
+
+
+import {axtOnlineStatus,axtPublicConfig,axtPublicStatus} from "../axt-admin.js";
+test("Axt health uses real availability and distinguishes verified live control",async()=>{
+ const c={maintenance:false,maintenanceMessage:"",modes:{single:true,multi:true,private:true}};
+ const healthy={ok:true,clans:1,stats:{active:1,completed:3,decisive:2,draws:1},control:{connected:true,maintenanceRequested:false,maintenanceMessage:"",plannedModes:c.modes}};
+ const withHealth=x=>({AXT_GAME:{fetch:async req=>{assert.equal(new URL(req.url).pathname,"/api/health");return Response.json(x)}}});
+ let status=await axtOnlineStatus(withHealth(healthy),c);
+ assert.equal(status.connected,true);assert.equal(status.controlConnected,true);assert.deepEqual(status.stats,healthy.stats);
+ status=await axtOnlineStatus(withHealth({ok:true,clans:1}),c);assert.equal(status.connected,true);assert.equal(status.controlConnected,false);assert.equal(status.stats,null);
+ status=await axtOnlineStatus(withHealth(healthy),{...c,maintenance:true});assert.equal(status.controlConnected,false);
+ status=await axtOnlineStatus(withHealth({ok:true,clans:0}),c);assert.equal(status.connected,false);
+ status=await axtOnlineStatus({AXT_GAME:{fetch:async()=>{throw Error("offline")}}},c);assert.equal(status.connected,false);
+});
+test("Axt config route is non-recursive and public status verifies actual health",async()=>{
+ const DB={async batch(){},prepare(sql){return {async all(){return {results:sql.includes("axt_admin_config")?[{key:"maintenance",value:"true"}]:[]}}}}};
+ const req=new Request(origin+"/api/game-config/axt-und-klaue");
+ const cfg=await (await axtPublicConfig(req,{DB,AXT_GAME:{fetch(){throw Error("must not call game")}}})).json();
+ assert.equal(cfg.maintenanceRequested,true);assert.equal(cfg.plannedModes.multi,true);
+ const status=await (await axtPublicStatus(req,{DB,AXT_GAME:{fetch:async()=>Response.json({ok:true,clans:1,control:{connected:true,...cfg}})}})).json();
+ assert.equal(status.onlineConnected,true);assert.equal(status.controlConnected,true);
+});

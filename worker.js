@@ -3,7 +3,7 @@ import {mediaRoute} from "./media.js";
 import {publicContent,adminRoute} from "./content-admin.js";
 import adminHtml from "./admin-ui.js";
 import {mafiveraAdmin} from "./mafivera-admin.js";
-import {axtAdmin,axtPublicStatus} from "./axt-admin.js";
+import {axtAdmin,axtPublicStatus,axtPublicConfig} from "./axt-admin.js";
 import {gameRoute} from "./game-downloads.js";
 // Fixed, additive schema initialization. No request data enters SQL.
 const schema = [
@@ -40,7 +40,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/media/")) {try{return await mediaRoute(request,env);}catch{return new Response("Bild nicht verfügbar",{status:503,headers:{"Cache-Control":"no-store"}});}}
-    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"2.9.4",singleMafiveraLogin:true,embeddedDeveloperTools:true,axtDeveloper:true,directHtmlDelivery:true,gameDownloads:true,mafiveraDeveloper:true,homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true,community:true,categoryOnlyNavigation:true,directLinks:true,discordLandingButtons:true,managerApprovals:true,administratorDirectory:true,editorialRedesign:true,pagesReady:true});
+    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"2.9.5",singleMafiveraLogin:true,embeddedDeveloperTools:true,axtDeveloper:true,directHtmlDelivery:true,gameDownloads:true,mafiveraDeveloper:true,homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true,community:true,categoryOnlyNavigation:true,directLinks:true,discordLandingButtons:true,managerApprovals:true,administratorDirectory:true,editorialRedesign:true,pagesReady:true});
     if (url.pathname === "/api/health") {
       if (request.method !== "GET") return new Response(null,{status:405,headers:{Allow:"GET"}});
       try {
@@ -58,6 +58,7 @@ export default {
       }
     }
     if (url.pathname === "/admin/axt-und-klaue" || url.pathname.startsWith("/admin/axt-und-klaue/")) {try{return await axtAdmin(request,env);}catch(error){console.error("Axt admin",error);return json({error:"Axt-Entwicklerbereich momentan nicht verfügbar"},503);}}
+    if (url.pathname === "/api/game-config/axt-und-klaue") {try{return await axtPublicConfig(request,env);}catch{return json({error:"Spielkonfiguration momentan nicht verfügbar"},503);}}
     if (url.pathname === "/api/game-status/axt-und-klaue") {try{return await axtPublicStatus(request,env);}catch{return json({error:"Spielstatus momentan nicht verfügbar"},503);}}
     if (url.pathname === "/admin/mafivera" || url.pathname.startsWith("/admin/mafivera/")) {try{return await mafiveraAdmin(request,env);}catch{return json({error:"Entwicklerbereich nicht verfügbar"},503);}}
     if (/^\/api\/(download|game-version)\/(mafivera|axt-und-klaue)$/.test(url.pathname)) return gameRoute(request);
@@ -86,3 +87,4 @@ export default {
     }
   }
 };
+
