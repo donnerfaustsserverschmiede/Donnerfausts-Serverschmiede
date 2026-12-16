@@ -8,7 +8,7 @@ test("HTML source matches embedded public page",()=>assert.equal(html,readFileSy
 test("home and game routes work even when ASSETS and DB are absent",async()=>{for(const path of ["/","/interactive","/interactive/mafivera","/interactive/axt-und-klaue","/interactive/vyrion"]){const res=await worker.fetch(new Request(origin+path),{});assert.equal(res.status,200);assert.match(res.headers.get("content-type"),/text\/html/);assert.match(await res.text(),/Donnerfaust/);}});
 test("throwing asset binding does not affect public HTML",async()=>{const res=await worker.fetch(new Request(origin),{ASSETS:{fetch(){throw Error("unavailable")}}});assert.equal(res.status,200);});
 test("HEAD works without a body",async()=>{const res=await worker.fetch(new Request(origin,{method:"HEAD"}),{});assert.equal(res.status,200);assert.equal(await res.text(),"");});
-test("version and health remain separate",async()=>{const version=await worker.fetch(new Request(origin+"/api/version"),{});assert.equal((await version.json()).version,"2.9.8");const health=await worker.fetch(new Request(origin+"/api/health"),{});assert.equal(health.status,503);});
+test("version and health remain separate",async()=>{const version=await worker.fetch(new Request(origin+"/api/version"),{});assert.equal((await version.json()).version,"2.9.9");const health=await worker.fetch(new Request(origin+"/api/health"),{});assert.equal(health.status,503);});
 test("admin assets cannot be read without authentication",async()=>{const res=await worker.fetch(new Request(origin+"/admin/mafivera/assets/mafivera-developer.js"),{});assert.equal(res.status,401);});
 test("Mafivera website links to itch.io and old download redirects to the store",async()=>{assert.match(html,/external\("Auf itch\.io herunterladen","https:\/\/tdonnerfaust\.itch\.io\/mafivera"/);const res=await worker.fetch(new Request(origin+"/api/download/mafivera"),{});assert.equal(res.status,302);assert.equal(res.headers.get("location"),"https://tdonnerfaust.itch.io/mafivera");assert.equal(res.headers.get("cache-control"),"no-store");});
 
@@ -151,4 +151,16 @@ test("Only the Website Master can manage ingame player roles, timeouts and bans;
  }finally{sql.close()}
 });
 
-test("Axt Android, iOS and browser entry points use the existing production server and store",()=>{assert.match(html,/external\("Im Browser spielen \(PC\)","https:\/\/democrat---the-game\.donnergardfollowers\.workers\.dev\//);assert.match(html,/external\("iPhone \/ iPad installieren","https:\/\/democrat---the-game\.donnergardfollowers\.workers\.dev\/\?install=ios"/);assert.match(html,/Android herunterladen \(itch.io\)/);assert.doesNotMatch(html,/PC-App installieren|\?install=1/);assert.match(html,/ANDROID · iOS · BROWSER · CROSSPLAY/);});
+test("Axt Android, iOS and browser entry points use the existing production server and store",()=>{assert.match(html,/external\("Im Browser spielen \(PC\)","\/axt-und-klaue"/);assert.match(html,/external\("iPhone \/ iPad installieren","\/axt-und-klaue\/ios"/);assert.match(html,/Android herunterladen \(itch.io\)/);assert.doesNotMatch(html,/PC-App installieren|\?install=1/);assert.match(html,/ANDROID · iOS · BROWSER · CROSSPLAY/);});
+
+test("branded game launch aliases preserve the original game origin and never redirect to user-supplied URLs",async()=>{
+ const target="https://democrat---the-game.donnergardfollowers.workers.dev/";
+ for(const [path,destination] of [["/axt-und-klaue",target],["/axt-und-klaue/",target],["/axt-und-klaue/ios",target+"?install=ios"]]){
+  for(const method of ["GET","HEAD"]){
+   const res=await worker.fetch(new Request(origin+path+"?next=https://example.invalid",{method}),{});
+   assert.equal(res.status,302);assert.equal(res.headers.get("location"),destination);assert.equal(res.headers.get("cache-control"),"no-store");
+  }
+ }
+ assert.equal((await worker.fetch(new Request(origin+"/axt-und-klaue",{method:"POST"}),{})).status,405);
+ assert.equal((await worker.fetch(new Request(origin+"/axt-und-klaue/other"),{})).status,404);
+});

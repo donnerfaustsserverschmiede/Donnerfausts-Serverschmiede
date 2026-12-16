@@ -41,7 +41,7 @@ jobs:
             if [[ "$path" == /interactive/axt-und-klaue ]]; then
               grep -q "Im Browser spielen (PC)" response.txt
               grep -q "iPhone / iPad installieren" response.txt
-              grep -q "install=ios" response.txt
+              grep -q "/axt-und-klaue/ios" response.txt
               ! grep -q "PC-App installieren" response.txt
             fi
             if [[ "$path" == /api/health ]]; then
@@ -55,6 +55,11 @@ jobs:
             fi
           done
 
+
+          # Confirm the branded public entry points redirect to the shared game only.
+          [[ "$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$base/axt-und-klaue")" == 302 ]]
+          [[ "$(curl -sS --max-time 10 -o /dev/null -w '%{redirect_url}' "$base/axt-und-klaue")" == "https://democrat---the-game.donnergardfollowers.workers.dev/" ]]
+          [[ "$(curl -sS --max-time 10 -o /dev/null -w '%{redirect_url}' "$base/axt-und-klaue/ios")" == "https://democrat---the-game.donnergardfollowers.workers.dev/?install=ios" ]]
 
           for path in /admin/axt-und-klaue/players /admin/mafivera/download-metrics; do
             code=$(curl -sS --max-time 15 -o response.txt -w '%{http_code}' "$base$path" || true)

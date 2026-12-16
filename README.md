@@ -24,3 +24,5 @@ Unter Axt & Klaue → Spielerverwaltung kann der Website-Master Moderator- und A
 
 ### Axt & Klaue auf Android, iOS und PC
 Die öffentliche Spiele-Unterseite bietet Android über itch.io, die installierbare iPhone-/iPad-Web-App (Safari) und direkten Browserstart am PC ohne Installationsangebot. Die Web-Einstiege verwenden dieselbe Produktions-Spieladresse und damit dieselbe Konten- und Mehrspieler-Infrastruktur wie Android.
+
+Öffentliche Startlinks: `/axt-und-klaue` (Browser) und `/axt-und-klaue/ios` (Safari-Web-App). Beide sind feste 302-Weiterleitungen zur bestehenden Spieladresse. Der alte technische Worker-Name bleibt nach der Weiterleitung in der Browser-Adressleiste sichtbar; es werden keine Parameter, Sitzungsdaten oder fremden Ziele übernommen. So bleiben bestehende Android-Clients und der gemeinsame Spielserver unverändert.
