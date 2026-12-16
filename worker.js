@@ -41,8 +41,17 @@ export default {
   async scheduled(controller,env,ctx){ctx.waitUntil(collectDownloads(env,controller.scheduledTime));},
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Stable branded public entry points. Keep the existing game origin so that
+    // Android endpoints, browser sessions and account storage remain unchanged.
+    const axtLaunch=url.pathname.match(/^\/axt-und-klaue(?:\/(ios))?\/?$/);
+    if(axtLaunch){
+      if(request.method!=="GET"&&request.method!=="HEAD")return new Response(null,{status:405,headers:{Allow:"GET, HEAD"}});
+      const location="https://democrat---the-game.donnergardfollowers.workers.dev/"+(axtLaunch[1]==="ios"?"?install=ios":"");
+      // Fixed destination, no user-controlled query or credentials forwarded.
+      return new Response(null,{status:302,headers:{Location:location,"Cache-Control":"no-store"}});
+    }
     if (url.pathname.startsWith("/media/")) {try{return await mediaRoute(request,env);}catch{return new Response("Bild nicht verfügbar",{status:503,headers:{"Cache-Control":"no-store"}});}}
-    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"2.9.8",axtModeration:true,developerDownloadMetrics:true,axtPlayerOverview:true,singleMafiveraLogin:true,embeddedDeveloperTools:true,axtDeveloper:true,directHtmlDelivery:true,gameDownloads:true,mafiveraDeveloper:true,homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true,community:true,categoryOnlyNavigation:true,directLinks:true,discordLandingButtons:true,managerApprovals:true,administratorDirectory:true,editorialRedesign:true,pagesReady:true});
+    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"2.9.9",axtModeration:true,developerDownloadMetrics:true,axtPlayerOverview:true,singleMafiveraLogin:true,embeddedDeveloperTools:true,axtDeveloper:true,directHtmlDelivery:true,gameDownloads:true,mafiveraDeveloper:true,homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true,community:true,categoryOnlyNavigation:true,directLinks:true,discordLandingButtons:true,managerApprovals:true,administratorDirectory:true,editorialRedesign:true,pagesReady:true});
     if (url.pathname === "/api/health") {
       if (request.method !== "GET") return new Response(null,{status:405,headers:{Allow:"GET"}});
       try {
