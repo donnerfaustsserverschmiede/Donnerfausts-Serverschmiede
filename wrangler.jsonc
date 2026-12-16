@@ -13,12 +13,26 @@
       "binding": "DB",
       "database_name": "donnerfaust-interactive-db",
       "database_id": "859a8007-2a53-4c23-86db-7a1c78b6a6bd"
+    },
+    {
+      "binding": "AXT_DB",
+      "database_name": "axt-und-klaue-db",
+      "database_id": "3058131d-c0b5-4565-9c74-dcd08cc5951e"
     }
   ],
-  "services": [{"binding":"AXT_GAME","service":"democrat---the-game"}],
+  "services": [
+    {
+      "binding": "AXT_GAME",
+      "service": "democrat---the-game"
+    }
+  ],
   "keep_vars": true,
   "build": {
     "command": "node scripts/embed-public-html.mjs && mkdir -p dist && cp index.html donnerfaust-logo.webp dist/"
+  },
+  "triggers": {
+    "crons": [
+      "*/15 * * * *"
+    ]
   }
 }
-

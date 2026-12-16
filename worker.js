@@ -5,6 +5,7 @@ import adminHtml from "./admin-ui.js";
 import {mafiveraAdmin} from "./mafivera-admin.js";
 import {axtAdmin,axtPublicStatus,axtPublicConfig} from "./axt-admin.js";
 import {gameRoute} from "./game-downloads.js";
+import {collectDownloads} from "./download-metrics.js";
 // Fixed, additive schema initialization. No request data enters SQL.
 const schema = [
   "CREATE TABLE IF NOT EXISTS roles (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, sort_order INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)))",
@@ -37,10 +38,11 @@ async function ensureSchema(db) {
 }
 const json = (body,status=200) => Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
 export default {
+  async scheduled(controller,env,ctx){ctx.waitUntil(collectDownloads(env,controller.scheduledTime));},
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/media/")) {try{return await mediaRoute(request,env);}catch{return new Response("Bild nicht verfügbar",{status:503,headers:{"Cache-Control":"no-store"}});}}
-    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"2.9.5",singleMafiveraLogin:true,embeddedDeveloperTools:true,axtDeveloper:true,directHtmlDelivery:true,gameDownloads:true,mafiveraDeveloper:true,homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true,community:true,categoryOnlyNavigation:true,directLinks:true,discordLandingButtons:true,managerApprovals:true,administratorDirectory:true,editorialRedesign:true,pagesReady:true});
+    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"2.9.6",developerDownloadMetrics:true,axtPlayerOverview:true,singleMafiveraLogin:true,embeddedDeveloperTools:true,axtDeveloper:true,directHtmlDelivery:true,gameDownloads:true,mafiveraDeveloper:true,homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true,community:true,categoryOnlyNavigation:true,directLinks:true,discordLandingButtons:true,managerApprovals:true,administratorDirectory:true,editorialRedesign:true,pagesReady:true});
     if (url.pathname === "/api/health") {
       if (request.method !== "GET") return new Response(null,{status:405,headers:{Allow:"GET"}});
       try {
@@ -51,7 +53,9 @@ export default {
       }
       try {
         await ensureSchema(env.DB);
-        return json({database:"connected",schema:"ready",tables:8});
+        let axtAccounts="unavailable";
+        try{await env.AXT_DB.prepare("SELECT 1 FROM accounts LIMIT 1").all();axtAccounts="connected";}catch{}
+        return json({database:"connected",schema:"ready",tables:8,axtAccounts});
       } catch (error) {
         console.error("Schema initialization failed",error);
         return json({database:"connected",schema:"unavailable"},503);
@@ -87,4 +91,5 @@ export default {
     }
   }
 };
+
 

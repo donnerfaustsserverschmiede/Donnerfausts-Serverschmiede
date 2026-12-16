@@ -8,7 +8,7 @@ test("HTML source matches embedded public page",()=>assert.equal(html,readFileSy
 test("home and game routes work even when ASSETS and DB are absent",async()=>{for(const path of ["/","/interactive","/interactive/mafivera","/interactive/axt-und-klaue","/interactive/vyrion"]){const res=await worker.fetch(new Request(origin+path),{});assert.equal(res.status,200);assert.match(res.headers.get("content-type"),/text\/html/);assert.match(await res.text(),/Donnerfaust/);}});
 test("throwing asset binding does not affect public HTML",async()=>{const res=await worker.fetch(new Request(origin),{ASSETS:{fetch(){throw Error("unavailable")}}});assert.equal(res.status,200);});
 test("HEAD works without a body",async()=>{const res=await worker.fetch(new Request(origin,{method:"HEAD"}),{});assert.equal(res.status,200);assert.equal(await res.text(),"");});
-test("version and health remain separate",async()=>{const version=await worker.fetch(new Request(origin+"/api/version"),{});assert.equal((await version.json()).version,"2.9.5");const health=await worker.fetch(new Request(origin+"/api/health"),{});assert.equal(health.status,503);});
+test("version and health remain separate",async()=>{const version=await worker.fetch(new Request(origin+"/api/version"),{});assert.equal((await version.json()).version,"2.9.6");const health=await worker.fetch(new Request(origin+"/api/health"),{});assert.equal(health.status,503);});
 test("admin assets cannot be read without authentication",async()=>{const res=await worker.fetch(new Request(origin+"/admin/mafivera/assets/mafivera-developer.js"),{});assert.equal(res.status,401);});
 test("Mafivera website links to itch.io and old download redirects to the store",async()=>{assert.match(html,/external\("Auf itch\.io herunterladen","https:\/\/tdonnerfaust\.itch\.io\/mafivera"/);const res=await worker.fetch(new Request(origin+"/api/download/mafivera"),{});assert.equal(res.status,302);assert.equal(res.headers.get("location"),"https://tdonnerfaust.itch.io/mafivera");assert.equal(res.headers.get("cache-control"),"no-store");});
 
@@ -46,4 +46,81 @@ test("Axt config route is non-recursive and public status verifies actual health
  assert.equal(cfg.maintenanceRequested,true);assert.equal(cfg.plannedModes.multi,true);
  const status=await (await axtPublicStatus(req,{DB,AXT_GAME:{fetch:async()=>Response.json({ok:true,clans:1,control:{connected:true,...cfg}})}})).json();
  assert.equal(status.onlineConnected,true);assert.equal(status.controlConnected,true);
+});
+
+
+import { DatabaseSync } from "node:sqlite";
+import { axtPlayers,axtPlayerSummary,playerQuery } from "../axt-players.js";
+import { githubTotal,itchTotals,metricFromSamples,collectDownloads,downloadMetrics } from "../download-metrics.js";
+function sqliteD1(){
+ const sql=new DatabaseSync(":memory:");
+ const db={prepare(query){let args=[];const stmt=()=>sql.prepare(query);return {bind(...values){args=values;return this},async first(){return stmt().get(...args)||null},async all(){return {results:stmt().all(...args)}},async run(){return stmt().run(...args)}}},async batch(statements){for(const statement of statements)await statement.run()}};
+ return {db,sql};
+}
+test("Axt player overview selects only names and registration dates, filters and paginates",async()=>{
+ const {db,sql}=sqliteD1();
+ sql.exec("CREATE TABLE accounts(id TEXT PRIMARY KEY, login_name TEXT, email TEXT, password_hash TEXT, password_salt TEXT, profile_json TEXT, created_at TEXT)");
+ const add=sql.prepare("INSERT INTO accounts VALUES (?,?,?,?,?,?,?)");
+ add.run("1","Donnerfaust","private@example.invalid","secret-hash","salt","{}",new Date().toISOString().slice(0,19).replace("T"," "));
+ add.run("2","Ragnar","private2@example.invalid","secret-hash","salt","{}","2020-01-01 00:00:00");
+ for(let i=3;i<=33;i++)add.run(String(i),"Test"+i,"x","x","x","{}","2020-01-01 00:00:00");
+ assert.deepEqual(await axtPlayerSummary({AXT_DB:db}),{total:33,new24h:1});
+ let d=await axtPlayers({AXT_DB:db},{q:"DONNER",page:1});
+ assert.equal(d.matches,1);assert.equal(d.players[0].name,"Donnerfaust");assert.deepEqual(Object.keys(d.players[0]).sort(),["createdAt","name"]);
+ assert.equal((await axtPlayers({AXT_DB:db},{page:1})).players.length,30);
+ assert.equal((await axtPlayers({AXT_DB:db},{page:2})).players.length,3);
+ assert.equal((await axtPlayers({AXT_DB:db},{q:"%' OR 1=1 --",page:1})).matches,0);
+ assert.deepEqual(playerQuery(new URL(origin+"/?page=-2&q=%20Ragnar%20")),{q:"Ragnar",page:1});
+ assert.equal(await axtPlayerSummary({}),null);
+ sql.close();
+});
+test("private player and download statistics routes reject anonymous access",async()=>{
+ for(const route of ["/admin/axt-und-klaue/players","/admin/mafivera/download-metrics"]){
+  const res=await worker.fetch(new Request(origin+route),{});assert.equal(res.status,401);
+ }
+ const authDB={prepare(){return {bind(){return this},async first(){return {expires_at:9999999999}}}}};
+ const req=new Request(origin+"/admin/axt-und-klaue/players",{headers:{Cookie:"__Host-df_session="+"a".repeat(64)}});
+ const unavailable=await worker.fetch(req,{DB:authDB,ADMIN_PASSWORD:"test-only-password-123"});
+ assert.equal(unavailable.status,503);assert.equal(unavailable.headers.get("cache-control"),"no-store");
+});
+test("download counts use provider totals across APK releases, not ZIPs or visits",async()=>{
+ const real=globalThis.fetch;
+ try{
+  globalThis.fetch=async (url,options)=>{
+   if(String(url).includes("api.itch.io")){
+    assert.equal(options.headers.Authorization,"Bearer TEST_KEY");
+    return Response.json({games:[{url:"https://tdonnerfaust.itch.io/mafivera",downloads_count:9,views_count:200},{url:"https://tdonnerfaust.itch.io/axt-und-klaue/",downloads_count:4}]});
+   }
+   const page=new URL(url).searchParams.get("page");
+   if(page==="1")return Response.json([{tag_name:"android-alpha-1",assets:[{name:"Axt-und-Klaue.apk",download_count:10},{name:"update.json",download_count:1000}]},{tag_name:"game-content",assets:[{name:"Axt-und-Klaue.apk",download_count:400}]}],{headers:{Link:'<https://api.github.com/next>; rel="next"'}});
+   return Response.json([{tag_name:"android-beta-2",assets:[{name:"Axt-und-Klaue.apk",download_count:8}]},{tag_name:"android-beta-test",draft:true,assets:[{name:"Axt-und-Klaue.apk",download_count:100}]}]);
+  };
+  assert.equal(await githubTotal(),18);
+  assert.deepEqual(await itchTotals({ITCH_API_KEY:"TEST_KEY"}),{"mafivera-itch":9,"axt-itch":4});
+  assert.deepEqual(await itchTotals({}),{});
+ }finally{globalThis.fetch=real}
+});
+test("24h metrics require a matching baseline and distinguish zero, missing, stale and resets",()=>{
+ const now=Date.now(),day=86400000;
+ assert.equal(metricFromSamples({slot:now,total:8},{slot:now-day,total:3},now).last24h,5);
+ assert.equal(metricFromSamples({slot:now,total:0},{slot:now-day,total:0},now).last24h,0);
+ assert.equal(metricFromSamples({slot:now,total:8},null,now).last24h,null);
+ assert.equal(metricFromSamples({slot:now,total:8},{slot:now-day+1,total:3},now).last24h,null);
+ assert.equal(metricFromSamples({slot:now,total:2},{slot:now-day,total:3},now).last24h,null);
+ assert.equal(metricFromSamples({slot:now-3600000,total:2},{slot:now-3600000-day,total:1},now).last24h,null);
+ assert.equal(metricFromSamples(null,null,now).total,null);
+});
+test("scheduled snapshots persist only aggregate counts, support both stores and do not duplicate samples",async()=>{
+ const real=globalThis.fetch,{db,sql}=sqliteD1();const slot=Math.floor(Date.now()/900000)*900000,day=86400000;
+ let gh=12,mf=2,ax=3;
+ globalThis.fetch=async url=>String(url).includes("api.itch.io")?Response.json({games:[{url:"https://tdonnerfaust.itch.io/mafivera",downloads_count:mf},{url:"https://tdonnerfaust.itch.io/axt-und-klaue",downloads_count:ax}]}):Response.json([{tag_name:"android-beta-1",assets:[{name:"Axt-und-Klaue.apk",download_count:gh}]}]);
+ try{
+  const env={DB:db,ITCH_API_KEY:"TEST_KEY"};
+  await collectDownloads(env,slot-day);
+  gh=18;mf=7;ax=4;
+  await collectDownloads(env,slot);await collectDownloads(env,slot);
+  const a=await downloadMetrics(env,"axt-und-klaue",slot);assert.equal(a.total,22);assert.equal(a.last24h,7);
+  const m=await downloadMetrics(env,"mafivera",slot);assert.equal(m.total,7);assert.equal(m.last24h,5);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM game_download_samples").get().n,6);
+ }finally{globalThis.fetch=real;sql.close()}
 });

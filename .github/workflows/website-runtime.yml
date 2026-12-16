@@ -27,7 +27,7 @@ jobs:
           base=https://donnerfausts-interactive.donnergardfollowers.workers.dev
           for i in {1..10}; do
             code=$(curl -sS --max-time 10 -o version.json -w '%{http_code}' "$base/api/version" || true)
-            if [[ "$code" == "200" ]] && grep -q '"version":"2.9.5"' version.json; then break; fi
+            if [[ "$code" == "200" ]] && grep -q '"version":"2.9.6"' version.json; then break; fi
             echo "Version check $i: $code"
             if [[ "$i" == 10 ]]; then exit 1; fi
             sleep 10
@@ -36,6 +36,9 @@ jobs:
             code=$(curl -sS --max-time 15 -o response.txt -w '%{http_code}' "$base$path" || true)
             echo "$path HTTP $code"
             [[ "$code" == "200" ]]
+            if [[ "$path" == /api/health ]]; then
+              python3 -c 'import json; d=json.load(open("response.txt")); assert d["axtAccounts"]=="connected"'
+            fi
             if [[ "$path" == /api/game-status/axt-und-klaue ]]; then
               python3 -c 'import json; d=json.load(open("response.txt")); assert d["onlineConnected"] is True'
             fi
@@ -44,3 +47,9 @@ jobs:
             fi
           done
 
+
+          for path in /admin/axt-und-klaue/players /admin/mafivera/download-metrics; do
+            code=$(curl -sS --max-time 15 -o response.txt -w '%{http_code}' "$base$path" || true)
+            echo "$path HTTP $code"
+            [[ "$code" == "401" ]]
+          done
