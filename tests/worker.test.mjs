@@ -124,3 +124,5 @@ test("scheduled snapshots persist only aggregate counts, support both stores and
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM game_download_samples").get().n,6);
  }finally{globalThis.fetch=real;sql.close()}
 });
+
+test("Axt website links to itch.io and old download redirects to the store",async()=>{assert.match(html,/external\("Auf itch\.io herunterladen","https:\/\/tdonnerfaust\.itch\.io\/axt-und-klaue"/);assert.doesNotMatch(html,/Alle Testversionen/);const res=await worker.fetch(new Request(origin+"/api/download/axt-und-klaue"),{});assert.equal(res.status,302);assert.equal(res.headers.get("location"),"https://tdonnerfaust.itch.io/axt-und-klaue");assert.equal(res.headers.get("cache-control"),"no-store");});
