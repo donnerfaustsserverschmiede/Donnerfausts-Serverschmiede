@@ -20,22 +20,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
       - name: Check Cloudflare deployment
         shell: bash
         run: |
           set -euo pipefail
           base=https://donnerfausts-interactive.donnergardfollowers.workers.dev
-          for i in {1..10}; do
+          expected=$(python3 -c 'import re; print(re.search(r"/api/version.*?version:\"([^\"]+)\"",open("worker.js").read()).group(1))')
+          for i in {1..15}; do
             code=$(curl -sS --max-time 10 -o version.json -w '%{http_code}' "$base/api/version" || true)
-            if [[ "$code" == "200" ]] && grep -q '"version":"2.9.6"' version.json; then break; fi
+            if [[ "$code" == "200" ]] && python3 -c 'import json,sys; assert json.load(open("version.json"))["version"]==sys.argv[1]' "$expected" 2>/dev/null; then break; fi
             echo "Version check $i: $code"
-            if [[ "$i" == 10 ]]; then exit 1; fi
+            if [[ "$i" == 15 ]]; then exit 1; fi
             sleep 10
           done
           for path in / /interactive /interactive/mafivera /interactive/axt-und-klaue /interactive/vyrion /api/health /api/content /api/game-config/axt-und-klaue /api/game-status/axt-und-klaue; do
             code=$(curl -sS --max-time 15 -o response.txt -w '%{http_code}' "$base$path" || true)
             echo "$path HTTP $code"
             [[ "$code" == "200" ]]
+            if [[ "$path" == /interactive/axt-und-klaue ]]; then
+              grep -q "Am PC spielen" response.txt
+              grep -q "PC-App installieren" response.txt
+            fi
             if [[ "$path" == /api/health ]]; then
               python3 -c 'import json; d=json.load(open("response.txt")); assert d["axtAccounts"]=="connected"'
             fi
