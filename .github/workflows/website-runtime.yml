@@ -39,8 +39,10 @@ jobs:
             echo "$path HTTP $code"
             [[ "$code" == "200" ]]
             if [[ "$path" == /interactive/axt-und-klaue ]]; then
-              grep -q "Am PC spielen" response.txt
-              grep -q "PC-App installieren" response.txt
+              grep -q "Im Browser spielen (PC)" response.txt
+              grep -q "iPhone / iPad installieren" response.txt
+              grep -q "install=ios" response.txt
+              ! grep -q "PC-App installieren" response.txt
             fi
             if [[ "$path" == /api/health ]]; then
               python3 -c 'import json; d=json.load(open("response.txt")); assert d["axtAccounts"]=="connected"'

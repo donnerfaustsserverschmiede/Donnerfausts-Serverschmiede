@@ -22,5 +22,5 @@ Keine zweite Browser-Anmeldung. Der Worker prüft das Website-Masterkonto für j
 ### Axt & Klaue: Ingame-Spielerverwaltung
 Unter Axt & Klaue → Spielerverwaltung kann der Website-Master Moderator- und Administratorrollen vergeben/entziehen, Chat-Timeouts und Kontosperren verhängen/aufheben. Der fest gebundene Ingame-Master ThorsonDonnerfaust ist vor Rollenänderungen und Sanktionen geschützt. Maßnahmen benötigen eine Begründung und werden gemeinsam mit dem Ingame-Verwaltungsprotokoll in Audit Log angezeigt. Webseite und Spiel verwenden dieselbe D1-Ereignistabelle; jede erfolgreiche Maßnahme ist gleichzeitig ein persistenter Auditeintrag. Löschung eines Spielerkontos anonymisiert dessen personenbezogene Angaben in bereits vorhandenen Moderationsereignissen.
 
-### Axt & Klaue für PC
-Die öffentliche Spiele-Unterseite bietet zusätzlich zum Android-Download den direkten Browserstart und die Installation als PC-App (Chrome/Edge). Beide Links verwenden die bestehende Produktions-Spieladresse und damit dieselbe Konten- und Mehrspieler-Infrastruktur.
+### Axt & Klaue auf Android, iOS und PC
+Die öffentliche Spiele-Unterseite bietet Android über itch.io, die installierbare iPhone-/iPad-Web-App (Safari) und direkten Browserstart am PC ohne Installationsangebot. Die Web-Einstiege verwenden dieselbe Produktions-Spieladresse und damit dieselbe Konten- und Mehrspieler-Infrastruktur wie Android.
