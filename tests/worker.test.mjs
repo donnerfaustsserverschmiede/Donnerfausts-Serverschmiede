@@ -170,3 +170,17 @@ test("branded game launch aliases preserve the original game origin and never re
 test("independent snapshot keeps its actual measurement time when direct GitHub is unavailable",async()=>{const real=globalThis.fetch;try{const now=Date.parse("2026-12-17T02:05:00Z");globalThis.fetch=async url=>String(url).includes("raw.githubusercontent.com")?Response.json({total:201,asOf:"2026-12-17T00:58:31.034Z"}):new Response("",{status:503});const obs=await githubObservation(now);assert.equal(obs.total,201);assert.equal(obs.slot,Date.parse("2026-12-17T00:45:00Z"));assert.equal(metricFromSamples(obs,null,now).stale,true);}finally{globalThis.fetch=real}});
 
 test("first-installation totals count timestamps directly, including zero on the first day",async()=>{const {installationSummary}=await import("../installation-metrics.js");const {db,sql}=sqliteD1();const now=Date.now();try{assert.deepEqual(await installationSummary({AXT_DB:db},now),{total:0,last24h:0});sql.prepare("INSERT INTO axt_installations(installation_hash,first_seen_at) VALUES (?,?)").run("old",now-86400001);sql.prepare("INSERT INTO axt_installations(installation_hash,first_seen_at) VALUES (?,?)").run("new",now-1000);assert.deepEqual(await installationSummary({AXT_DB:db},now),{total:2,last24h:1});assert.deepEqual(await installationSummary({},now),{total:null,last24h:null})}finally{sql.close()}});
+test("Axt active-player metric uses distinct accounts with recent foreground activity, not registrations or installations",async()=>{
+ const {activePlayerSummary,playersWithActivity}=await import('../activity-metrics.js');const {db,sql}=sqliteD1(),now=200000000;
+ try{
+  sql.exec("CREATE TABLE accounts(id TEXT PRIMARY KEY); INSERT INTO accounts VALUES ('a'),('b'),('c'),('d'); CREATE TABLE account_sessions(token_hash TEXT PRIMARY KEY,account_id TEXT,expires_at INTEGER); CREATE TABLE axt_player_presence(token_hash TEXT,client_id TEXT,seq INTEGER,active INTEGER,last_seen_at INTEGER)");
+  assert.equal(await activePlayerSummary({AXT_DB:db},now),0);
+  const add=sql.prepare('INSERT INTO axt_player_activity VALUES (?,?)');add.run('a',now-2000);add.run('b',now-86400001);add.run('c',now-1000);
+  assert.equal(await activePlayerSummary({AXT_DB:db},now),2);
+  sql.prepare('UPDATE axt_player_activity SET last_active_at=? WHERE account_id=?').run(now,'a');assert.equal(await activePlayerSummary({AXT_DB:db},now),2);
+  sql.exec("INSERT INTO account_sessions VALUES ('s','a',300000000),('t','b',300000000); INSERT INTO axt_player_presence VALUES ('s','app',1,1,199999000),('t','app',1,1,199900000)");
+  assert.deepEqual((await playersWithActivity({AXT_DB:db},[{id:'a'},{id:'b'},{id:'c'}],now)).map(p=>p.active),[true,false,false]);
+  assert.equal(await activePlayerSummary({},now),null);
+  assert.match(readFileSync(new URL('../axt-admin.js',import.meta.url),'utf8'),/Aktive Spieler \(24 Std\.\)/);
+ }finally{sql.close()}
+});
