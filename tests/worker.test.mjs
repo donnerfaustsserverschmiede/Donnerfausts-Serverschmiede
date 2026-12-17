@@ -93,9 +93,9 @@ test("download counts use provider totals across APK releases, not ZIPs or visit
    }
    const page=new URL(url).searchParams.get("page");
    if(page==="1")return Response.json([{tag_name:"android-alpha-1",assets:[{name:"Axt-und-Klaue.apk",download_count:10},{name:"update.json",download_count:1000}]},{tag_name:"game-content",assets:[{name:"Axt-und-Klaue.apk",download_count:400}]}],{headers:{Link:'<https://api.github.com/next>; rel="next"'}});
-   return Response.json([{tag_name:"android-beta-2",assets:[{name:"Axt-und-Klaue.apk",download_count:8}]},{tag_name:"android-beta-test",draft:true,assets:[{name:"Axt-und-Klaue.apk",download_count:100}]}]);
+   return Response.json([{tag_name:"android-beta-2",assets:[{name:"Axt-und-Klaue.apk",download_count:8}]},{tag_name:"android-current",assets:[{name:"Axt-und-Klaue.apk",download_count:4}]},{tag_name:"android-beta-test",draft:true,assets:[{name:"Axt-und-Klaue.apk",download_count:100}]}]);
   };
-  assert.equal(await githubTotal(),18);
+  assert.equal(await githubTotal(),22);
   assert.deepEqual(await itchTotals({ITCH_API_KEY:"TEST_KEY"}),{"mafivera-itch":9,"axt-itch":4});
   assert.deepEqual(await itchTotals({}),{});
  }finally{globalThis.fetch=real}
@@ -164,3 +164,5 @@ test("branded game launch aliases preserve the original game origin and never re
  assert.equal((await worker.fetch(new Request(origin+"/axt-und-klaue",{method:"POST"}),{})).status,405);
  assert.equal((await worker.fetch(new Request(origin+"/axt-und-klaue/other"),{})).status,404);
 });
+
+ test("download dashboard falls back to actual GitHub counts when history storage is unavailable",async()=>{const real=globalThis.fetch;try{globalThis.fetch=async()=>Response.json([{tag_name:"android-current",assets:[{name:"Axt-und-Klaue.apk",download_count:4}]}]);const m=await downloadMetrics({DB:{prepare(){throw Error("storage unavailable")}}},"axt-und-klaue");assert.equal(m.total,4);assert.equal(m.last24h,null);assert.equal(m.sources[0].total,4)}finally{globalThis.fetch=real}});

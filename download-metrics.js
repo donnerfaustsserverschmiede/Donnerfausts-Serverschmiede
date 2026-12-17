@@ -6,26 +6,26 @@ const ITCH_API="https://api.itch.io/profile/games";
 const count=v=>Number.isSafeInteger(v)&&v>=0;
 const ids=["axt-github","axt-itch","mafivera-itch"];
 const normalize=url=>{try{const u=new URL(url);return u.hostname.toLowerCase()+u.pathname.replace(/\/+$/,"").toLowerCase()}catch{return ""}};
-async function response(url,headers={}){
-  const r=await fetch(url,{headers,redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000)});
-  if(!r.ok)throw Error("Statistikquelle nicht erreichbar");
+async function response(url,headers={},publicData=false){
+  const r=await fetch(url,{headers,redirect:"error",cf:{cacheTtl:publicData?60:0,...(publicData?{cacheEverything:true}:{})},signal:AbortSignal.timeout(10000)});
+  if(!r.ok)throw Error("Statistikquelle nicht erreichbar (HTTP "+r.status+")");
   return r;
 }
 export async function githubTotal(){
   let total=0,page=1;
   for(;;page++){
     if(page>100)throw Error("Unvollständige Release-Liste");
-    const r=await response(GH_API+"?per_page=100&page="+page,{"User-Agent":"Donnerfaust-Interactive","Accept":"application/vnd.github+json"});
+    const r=await response(GH_API+"?per_page=30&page="+page,{"User-Agent":"Donnerfaust-Interactive","Accept":"application/vnd.github+json"},true);
     const rows=await r.json();if(!Array.isArray(rows))throw Error("Ungültige Release-Liste");
     for(const release of rows){
-      if(release.draft||!/^android-(?:alpha|beta|release)(?:-|$)/.test(release.tag_name))continue;
+      if(release.draft||!/^android-(?:alpha|beta|release|current)(?:-|$)/.test(release.tag_name))continue;
       for(const a of release.assets||[]){
         if(a.name!=="Axt-und-Klaue.apk")continue;
         if(!count(a.download_count))throw Error("Unvollständige Downloadzahl");
         total+=a.download_count;
       }
     }
-    if(!r.headers.get("Link")?.includes('rel="next"')&&rows.length<100)break;
+    if(!r.headers.get("Link")?.includes('rel="next"')&&rows.length<30)break;
   }
   if(!count(total))throw Error("Ungültige Summe");
   return total;
@@ -56,8 +56,8 @@ export async function collectDownloads(env,now=Date.now()){
   const result={};
   // Keep failed providers independent; never substitute zero for a missing count.
   const tasks=[];
-  if(!have.has("axt-github"))tasks.push(githubTotal().then(n=>{result["axt-github"]=n}).catch(()=>{}));
-  if(!have.has("mafivera-itch")||!have.has("axt-itch"))tasks.push(itchTotals(env).then(rows=>Object.assign(result,rows)).catch(()=>{}));
+  if(!have.has("axt-github"))tasks.push(githubTotal().then(n=>{result["axt-github"]=n}).catch(e=>{console.warn("GitHub download counter unavailable:",e.message)}));
+  if(!have.has("mafivera-itch")||!have.has("axt-itch"))tasks.push(itchTotals(env).then(rows=>Object.assign(result,rows)).catch(e=>{console.warn("itch.io download counter unavailable:",e.message)}));
   await Promise.all(tasks);
   const statements=Object.entries(result).filter(([id,total])=>ids.includes(id)&&count(total)&&!have.has(id)).map(([id,total])=>db.prepare("INSERT INTO game_download_samples(source,slot,total) VALUES(?,?,?) ON CONFLICT(source,slot) DO NOTHING").bind(id,slot,total));
   if(statements.length)await db.batch(statements);
@@ -82,7 +82,7 @@ export async function downloadMetrics(env,slug,now=Date.now()){
     const sources=slug==="mafivera"?["mafivera-itch"]:["axt-github","axt-itch"];
     let rows=await Promise.all(sources.map(async id=>({id,...await sourceMetric(env.DB,id,now)})));
     // Bootstrap an initial measurement even before the first scheduled trigger.
-    if(rows.some(r=>r.asOf===null&&(r.id==="axt-github"||env.ITCH_API_KEY||env.BUTLER_API_KEY))){
+    if(rows.some(r=>(r.asOf===null||r.stale)&&(r.id==="axt-github"||env.ITCH_API_KEY||env.BUTLER_API_KEY))){
       await collectDownloads(env,now);
       rows=await Promise.all(sources.map(async id=>({id,...await sourceMetric(env.DB,id,now)})));
     }
@@ -90,5 +90,14 @@ export async function downloadMetrics(env,slug,now=Date.now()){
     const total=available.length?available.reduce((n,r)=>n+r.total,0):null;
     const last24h=available.length&&available.every(r=>r.last24h!==null&&r.asOf===available[0].asOf)?available.reduce((n,r)=>n+r.last24h,0):null;
     return {total,last24h,sources:rows,itchConfigured:!!(env.ITCH_API_KEY||env.BUTLER_API_KEY)};
-  }catch{return {total:null,last24h:null,sources:[],itchConfigured:!!(env.ITCH_API_KEY||env.BUTLER_API_KEY)}}
+  }catch(e){
+    // Storage trouble must not hide a provider-reported live total. No history is invented.
+    console.warn("Download history unavailable:",e.message);
+    const sources=slug==="mafivera"?["mafivera-itch"]:["axt-github","axt-itch"];
+    const values=await Promise.all([slug==="mafivera"?Promise.resolve(null):githubTotal().catch(()=>null),itchTotals(env).catch(()=>({}))]);
+    const counts={...values[1],"axt-github":values[0]};
+    const rows=sources.map(id=>({id,total:count(counts[id])?counts[id]:null,last24h:null,asOf:count(counts[id])?new Date(now).toISOString():null,stale:false}));
+    const available=rows.filter(r=>r.total!==null);
+    return {total:available.length?available.reduce((sum,r)=>sum+r.total,0):null,last24h:null,sources:rows,itchConfigured:!!(env.ITCH_API_KEY||env.BUTLER_API_KEY)};
+  }
 }
