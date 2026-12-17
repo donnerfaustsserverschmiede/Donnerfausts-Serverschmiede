@@ -5,7 +5,7 @@ import adminHtml from "./admin-ui.js";
 import {mafiveraAdmin} from "./mafivera-admin.js";
 import {axtAdmin,axtPublicStatus,axtPublicConfig} from "./axt-admin.js";
 import {gameRoute} from "./game-downloads.js";
-import {collectDownloads} from "./download-metrics.js";
+import {collectDownloads,downloadMetrics} from "./download-metrics.js";
 // Fixed, additive schema initialization. No request data enters SQL.
 const schema = [
   "CREATE TABLE IF NOT EXISTS roles (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, sort_order INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)))",
@@ -51,7 +51,8 @@ export default {
       return new Response(null,{status:302,headers:{Location:location,"Cache-Control":"no-store"}});
     }
     if (url.pathname.startsWith("/media/")) {try{return await mediaRoute(request,env);}catch{return new Response("Bild nicht verfügbar",{status:503,headers:{"Cache-Control":"no-store"}});}}
-    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"2.9.9",axtModeration:true,developerDownloadMetrics:true,axtPlayerOverview:true,singleMafiveraLogin:true,embeddedDeveloperTools:true,axtDeveloper:true,directHtmlDelivery:true,gameDownloads:true,mafiveraDeveloper:true,homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true,community:true,categoryOnlyNavigation:true,directLinks:true,discordLandingButtons:true,managerApprovals:true,administratorDirectory:true,editorialRedesign:true,pagesReady:true});
+    if(url.pathname==="/api/download-statistics-health"&&request.method==="GET"){const d=await downloadMetrics(env,"axt-und-klaue");const source=d.sources.find(r=>r.id==="axt-github");return json({revision:3,available:source?.total!=null,stale:source?.stale===true,historyReady:source?.last24h!=null});}
+    if (url.pathname === "/api/version" && request.method==="GET") return json({version:"2.9.9",axtModeration:true,developerDownloadMetrics:true,downloadMetricsRevision:3,axtPlayerOverview:true,singleMafiveraLogin:true,embeddedDeveloperTools:true,axtDeveloper:true,directHtmlDelivery:true,gameDownloads:true,mafiveraDeveloper:true,homepage:"expanded",imageUpload:true,serverWebsiteField:false,brandLogo:true,community:true,categoryOnlyNavigation:true,directLinks:true,discordLandingButtons:true,managerApprovals:true,administratorDirectory:true,editorialRedesign:true,pagesReady:true});
     if (url.pathname === "/api/health") {
       if (request.method !== "GET") return new Response(null,{status:405,headers:{Allow:"GET"}});
       try {

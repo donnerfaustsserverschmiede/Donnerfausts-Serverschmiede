@@ -51,7 +51,7 @@ test("Axt config route is non-recursive and public status verifies actual health
 
 import { DatabaseSync } from "node:sqlite";
 import { axtPlayers,axtPlayerSummary,playerQuery } from "../axt-players.js";
-import { githubTotal,itchTotals,metricFromSamples,collectDownloads,downloadMetrics } from "../download-metrics.js";
+import { githubTotal,githubObservation,itchTotals,metricFromSamples,collectDownloads,downloadMetrics } from "../download-metrics.js";
 function sqliteD1(){
  const sql=new DatabaseSync(":memory:");
  const db={prepare(query){let args=[];const stmt=()=>sql.prepare(query);return {bind(...values){args=values;return this},async first(){return stmt().get(...args)||null},async all(){return {results:stmt().all(...args)}},async run(){return stmt().run(...args)}}},async batch(statements){for(const statement of statements)await statement.run()}};
@@ -91,7 +91,7 @@ test("download counts use provider totals across APK releases, not ZIPs or visit
     assert.equal(options.headers.Authorization,"Bearer TEST_KEY");
     return Response.json({games:[{url:"https://tdonnerfaust.itch.io/mafivera",downloads_count:9,views_count:200},{url:"https://tdonnerfaust.itch.io/axt-und-klaue/",downloads_count:4}]});
    }
-   const page=new URL(url).searchParams.get("page");
+   const page=new URL(url).searchParams.get("page")||"1";
    if(page==="1")return Response.json([{tag_name:"android-alpha-1",assets:[{name:"Axt-und-Klaue.apk",download_count:10},{name:"update.json",download_count:1000}]},{tag_name:"game-content",assets:[{name:"Axt-und-Klaue.apk",download_count:400}]}],{headers:{Link:'<https://api.github.com/next>; rel="next"'}});
    return Response.json([{tag_name:"android-beta-2",assets:[{name:"Axt-und-Klaue.apk",download_count:8}]},{tag_name:"android-current",assets:[{name:"Axt-und-Klaue.apk",download_count:4}]},{tag_name:"android-beta-test",draft:true,assets:[{name:"Axt-und-Klaue.apk",download_count:100}]}]);
   };
@@ -166,3 +166,5 @@ test("branded game launch aliases preserve the original game origin and never re
 });
 
  test("download dashboard falls back to actual GitHub counts when history storage is unavailable",async()=>{const real=globalThis.fetch;try{globalThis.fetch=async()=>Response.json([{tag_name:"android-current",assets:[{name:"Axt-und-Klaue.apk",download_count:4}]}]);const m=await downloadMetrics({DB:{prepare(){throw Error("storage unavailable")}}},"axt-und-klaue");assert.equal(m.total,4);assert.equal(m.last24h,null);assert.equal(m.sources[0].total,4)}finally{globalThis.fetch=real}});
+
+test("independent snapshot keeps its actual measurement time when direct GitHub is unavailable",async()=>{const real=globalThis.fetch;try{const now=Date.parse("2026-12-17T02:05:00Z");globalThis.fetch=async url=>String(url).includes("raw.githubusercontent.com")?Response.json({total:201,asOf:"2026-12-17T00:58:31.034Z"}):new Response("",{status:503});const obs=await githubObservation(now);assert.equal(obs.total,201);assert.equal(obs.slot,Date.parse("2026-12-17T00:45:00Z"));assert.equal(metricFromSamples(obs,null,now).stale,true);}finally{globalThis.fetch=real}});
