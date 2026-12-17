@@ -34,6 +34,7 @@ jobs:
             if [[ "$i" == 15 ]]; then exit 1; fi
             sleep 10
           done
+          curl -fsS --max-time 15 "$base/api/installation-statistics-health" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["revision"]==1 and d["available"] and d["historyReady"]'
           for path in / /interactive /interactive/mafivera /interactive/axt-und-klaue /interactive/vyrion /api/health /api/content /api/game-config/axt-und-klaue /api/game-status/axt-und-klaue; do
             code=$(curl -sS --max-time 15 -o response.txt -w '%{http_code}' "$base$path" || true)
             echo "$path HTTP $code"
