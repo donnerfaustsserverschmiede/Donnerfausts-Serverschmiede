@@ -40,7 +40,7 @@ a{color:inherit}
 a:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
 img{max-width:100%;display:block}
 header{
-  position:sticky;top:0;z-index:20;
+  position:relative;
   backdrop-filter:blur(12px);
   background:rgba(7,7,8,.82);
   border-bottom:1px solid rgba(255,206,96,.14);
@@ -62,15 +62,6 @@ header{
 .brand-text{
   background:linear-gradient(180deg,#ffffff 0%, var(--silver) 48%, var(--gold) 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent;
-}
-nav{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
-nav a{text-decoration:none;color:var(--muted);font-size:.94rem}
-nav a:hover{color:var(--text)}
-.nav .mini-discord{
-  padding:10px 16px;border-radius:999px;
-  border:1px solid rgba(41,162,255,.35);
-  background:linear-gradient(180deg, rgba(41,162,255,.14), rgba(41,162,255,.07));
-  color:#dceeff;
 }
 .hero{
   position:relative;overflow:hidden;isolation:isolate;
@@ -210,7 +201,6 @@ footer a{text-decoration:none}
 }
 @media (max-width:720px){
   .nav{padding:14px 18px}
-  nav{gap:12px}
   .hero-inner,.wrap,footer{padding-inline:18px}
   .hero-inner{padding-top:58px;padding-bottom:72px}
   .goal-grid{grid-template-columns:1fr}
@@ -225,16 +215,10 @@ footer a{text-decoration:none}
 <body>
 <header>
   <div class="nav">
-    <a class="brand" href="#start" aria-label="Project Eco Startseite">
-      <span class="brand-badge">PE</span>
+    <div class="brand">
+      <span class="brand-badge" aria-hidden="true">PE</span>
       <span class="brand-text">Project Eco</span>
-    </a>
-    <nav aria-label="Hauptnavigation">
-      <a href="#start">Startseite</a>
-      <a href="#projekt">Über uns</a>
-      <a href="#ziele">Ziele</a>
-      <a class="mini-discord" href="https://discord.gg/projecteco" target="_blank" rel="noopener noreferrer">Discord ↗</a>
-    </nav>
+    </div>
   </div>
 </header>
 
@@ -247,7 +231,7 @@ footer a{text-decoration:none}
         <p class="tagline">Eine Stadt. Unzählige Möglichkeiten. Deine Geschichte. Project Eco steht für immersives Roleplay, eine starke Community und eine Welt, die gemeinsam mit ihren Spielern wächst.</p>
         <div class="hero-actions">
           <a class="button primary" href="https://discord.gg/projecteco" target="_blank" rel="noopener noreferrer">Discord beitreten</a>
-          <a class="button secondary" href="#projekt">Mehr erfahren</a>
+
         </div>
       </div>
       <div class="hero-card">
