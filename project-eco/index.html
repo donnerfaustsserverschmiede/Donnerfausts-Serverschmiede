@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0a0d">
+<meta name="description" content="Project Eco – deutschsprachiges GTA V Roleplay. Entdecke unser Projekt und werde Teil unserer Community.">
+<title>Project Eco | Offizielle Startseite</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#070708;
+  --bg2:#0d0d10;
+  --panel:#111216;
+  --panel-2:#151821;
+  --text:#f2f2f4;
+  --muted:#b9bcc7;
+  --gold:#f5c548;
+  --gold-strong:#ffdb73;
+  --gold-deep:#a86b11;
+  --silver:#d8dbe2;
+  --line:rgba(255,206,96,.28);
+  --blue:#29a2ff;
+  --blue-soft:rgba(41,162,255,.25);
+  --shadow:0 18px 55px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:
+    radial-gradient(circle at top right, rgba(245,197,72,.12), transparent 28%),
+    radial-gradient(circle at bottom left, rgba(41,162,255,.08), transparent 30%),
+    linear-gradient(180deg,var(--bg),var(--bg2));
+  color:var(--text);
+  line-height:1.6;
+}
+a{color:inherit}
+a:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+img{max-width:100%;display:block}
+header{
+  position:sticky;top:0;z-index:20;
+  backdrop-filter:blur(12px);
+  background:rgba(7,7,8,.82);
+  border-bottom:1px solid rgba(255,206,96,.14);
+}
+.nav{
+  max-width:1180px;margin:auto;padding:16px 28px;
+  display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+}
+.brand{
+  text-decoration:none;font-weight:900;letter-spacing:.12em;text-transform:uppercase;
+  display:inline-flex;align-items:center;gap:10px;
+}
+.brand-badge{
+  width:36px;height:36px;border-radius:10px;
+  display:grid;place-items:center;
+  background:linear-gradient(145deg,var(--gold-strong),var(--gold-deep));
+  color:#0a0a0c;font-weight:900;box-shadow:0 0 0 1px rgba(255,255,255,.08), 0 10px 24px rgba(245,197,72,.25);
+}
+.brand-text{
+  background:linear-gradient(180deg,#ffffff 0%, var(--silver) 48%, var(--gold) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+nav{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+nav a{text-decoration:none;color:var(--muted);font-size:.94rem}
+nav a:hover{color:var(--text)}
+.nav .mini-discord{
+  padding:10px 16px;border-radius:999px;
+  border:1px solid rgba(41,162,255,.35);
+  background:linear-gradient(180deg, rgba(41,162,255,.14), rgba(41,162,255,.07));
+  color:#dceeff;
+}
+.hero{
+  position:relative;overflow:hidden;isolation:isolate;
+  border-bottom:1px solid var(--line);
+}
+.hero::before{
+  content:"";position:absolute;inset:0;
+  background:
+    radial-gradient(circle at 68% 24%, rgba(245,197,72,.20), transparent 22%),
+    radial-gradient(circle at 80% 85%, rgba(41,162,255,.10), transparent 18%);
+  z-index:-2;
+}
+.hero::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:1px;
+  background:linear-gradient(90deg, transparent, rgba(255,211,116,.75), transparent);
+}
+.hero-inner{
+  max-width:1180px;margin:auto;padding:84px 28px 96px;
+  display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;
+}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:10px;
+  color:var(--gold);text-transform:uppercase;font-weight:800;font-size:.82rem;letter-spacing:.16em;
+}
+.eyebrow::before{
+  content:"";width:42px;height:2px;
+  background:linear-gradient(90deg,var(--gold),transparent);
+}
+h1{
+  font-size:clamp(3rem,8vw,6.2rem);
+  line-height:.95;margin:18px 0 22px;font-weight:950;letter-spacing:-.06em;
+  text-transform:uppercase;
+}
+.metal-text{
+  background:linear-gradient(180deg,#fff 0%, #efefef 20%, #c9ccd5 48%, #fff 54%, #f2c556 90%, #b77412 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 16px rgba(255,193,59,.12));
+}
+.tagline{
+  max-width:630px;color:#d4d7de;font-size:1.08rem;margin:0 0 28px;
+}
+.hero-actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:28px}
+.button{
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  padding:14px 22px;border-radius:14px;text-decoration:none;font-weight:800;
+  transition:transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.button:hover{transform:translateY(-2px)}
+.button.primary{
+  color:#0b0b0e;
+  background:linear-gradient(180deg,var(--gold-strong),var(--gold));
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:0 12px 30px rgba(245,197,72,.24);
+}
+.button.secondary{
+  color:var(--text);
+  background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+  border:1px solid rgba(255,206,96,.22);
+}
+.hero-card{
+  position:relative;
+  background:linear-gradient(180deg, rgba(23,24,29,.94), rgba(10,10,13,.96));
+  border:1px solid rgba(255,206,96,.22);
+  border-radius:28px;
+  padding:24px;
+  box-shadow:var(--shadow);
+}
+.hero-card::before{
+  content:"";position:absolute;inset:-1px;border-radius:28px;padding:1px;
+  background:linear-gradient(140deg, rgba(255,211,116,.7), rgba(255,211,116,.08), rgba(41,162,255,.35));
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;
+}
+.hero-logo{
+  border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.08);
+  background:#000;box-shadow:0 16px 36px rgba(0,0,0,.45);
+}
+.hero-note{
+  margin-top:16px;color:var(--muted);font-size:.95rem;
+}
+.wrap{max-width:1180px;margin:auto;padding:80px 28px}
+.section-head{max-width:760px;margin-bottom:28px}
+.section-title{
+  font-size:clamp(2rem,4vw,3.3rem);
+  line-height:1.08;letter-spacing:-.04em;margin:10px 0 14px;
+}
+.section-copy{color:var(--muted);font-size:1.02rem;margin:0}
+.intro-grid{
+  display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:stretch;
+}
+.panel{
+  background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+  border:1px solid rgba(255,206,96,.16);
+  border-radius:24px;padding:26px;box-shadow:var(--shadow);
+}
+.panel p{margin:0 0 14px;color:var(--muted)}
+.stat-list{display:grid;gap:14px}
+.stat{
+  padding:18px;border-radius:18px;
+  background:linear-gradient(180deg, rgba(245,197,72,.07), rgba(41,162,255,.04));
+  border:1px solid rgba(255,206,96,.12);
+}
+.stat strong{display:block;font-size:1.1rem;color:var(--text);margin-bottom:6px}
+.goals{border-top:1px solid rgba(255,206,96,.12)}
+.goal-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:26px}
+.goal{
+  position:relative;padding:24px;border-radius:22px;
+  background:linear-gradient(180deg, rgba(19,20,25,.98), rgba(12,12,15,.98));
+  border:1px solid rgba(255,206,96,.17);
+  box-shadow:var(--shadow);
+}
+.goal::after{
+  content:"";position:absolute;left:20px;right:20px;bottom:0;height:2px;
+  background:linear-gradient(90deg, transparent, rgba(41,162,255,.75), transparent);
+}
+.goal .num{color:var(--gold);font-weight:900;letter-spacing:.15em;font-size:.84rem}
+.goal h3{margin:16px 0 8px;font-size:1.18rem}
+.goal p{margin:0;color:var(--muted);font-size:.96rem}
+.join{
+  border-top:1px solid rgba(255,206,96,.12);
+  border-bottom:1px solid rgba(255,206,96,.12);
+  background:
+    radial-gradient(circle at center, rgba(245,197,72,.08), transparent 40%),
+    linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01));
+  text-align:center;
+}
+.join .wrap{padding-block:66px}
+.join p{max-width:620px;margin:0 auto 24px;color:var(--muted)}
+footer{
+  max-width:1180px;margin:auto;padding:22px 28px 34px;
+  display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  color:#9fa4b1;font-size:.88rem;
+}
+footer a{text-decoration:none}
+@media (max-width:900px){
+  .hero-inner,.intro-grid{grid-template-columns:1fr}
+}
+@media (max-width:720px){
+  .nav{padding:14px 18px}
+  nav{gap:12px}
+  .hero-inner,.wrap,footer{padding-inline:18px}
+  .hero-inner{padding-top:58px;padding-bottom:72px}
+  .goal-grid{grid-template-columns:1fr}
+  h1{font-size:clamp(2.5rem,14vw,4.2rem)}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .button{transition:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <a class="brand" href="#start" aria-label="Project Eco Startseite">
+      <span class="brand-badge">PE</span>
+      <span class="brand-text">Project Eco</span>
+    </a>
+    <nav aria-label="Hauptnavigation">
+      <a href="#start">Startseite</a>
+      <a href="#projekt">Über uns</a>
+      <a href="#ziele">Ziele</a>
+      <a class="mini-discord" href="https://discord.gg/projecteco" target="_blank" rel="noopener noreferrer">Discord ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero" id="start">
+    <div class="hero-inner">
+      <div>
+        <div class="eyebrow">Deutschsprachiges GTA V Roleplay</div>
+        <h1><span class="metal-text">Project Eco</span></h1>
+        <p class="tagline">Eine Stadt. Unzählige Möglichkeiten. Deine Geschichte. Project Eco steht für immersives Roleplay, eine starke Community und eine Welt, die gemeinsam mit ihren Spielern wächst.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="https://discord.gg/projecteco" target="_blank" rel="noopener noreferrer">Discord beitreten</a>
+          <a class="button secondary" href="#projekt">Mehr erfahren</a>
+        </div>
+      </div>
+      <div class="hero-card">
+        <div class="hero-logo">
+          <img src="assets/project-eco-logo.jpg" alt="Project Eco Logo">
+        </div>
+        
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="projekt">
+    <div class="section-head">
+      <div class="eyebrow">Wer wir sind</div>
+      <h2 class="section-title"><span class="metal-text">Mehr als nur ein Roleplay-Server.</span></h2>
+      <p class="section-copy">Project Eco ist ein deutschsprachiges GTA-V-Roleplay-Projekt mit dem Ziel, eine glaubwürdige, vielseitige und langfristig wachsende Spielwelt aufzubauen.</p>
+    </div>
+    <div class="intro-grid">
+      <article class="panel">
+        <p>Bei uns sollen Spielerinnen und Spieler nicht einfach nur auf einem Server landen, sondern Teil einer lebendigen Welt werden. Ob als Bürger, Unternehmer, Staatsfraktion oder Teil der kriminellen Unterwelt – jede Geschichte soll ihren Platz finden.</p>
+        <p>Im Mittelpunkt stehen gemeinsames Roleplay, Fairness, Entwicklungsmöglichkeiten und eine Community, die das Projekt aktiv mitgestaltet.</p>
+      </article>
+      <aside class="panel">
+        <div class="stat-list">
+          <div class="stat"><strong>Community-orientiert</strong><span>Das Projekt soll mit seinen Spielern wachsen und sich weiterentwickeln.</span></div>
+          <div class="stat"><strong>Strukturiert</strong><span>Klare Bereiche, nachvollziehbare Systeme und eine saubere Präsentation nach außen.</span></div>
+          <div class="stat"><strong>Zugänglich</strong><span>Die Startseite bleibt öffentlich sichtbar und dient als erste Anlaufstelle für neue Interessierte.</span></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="goals" id="ziele">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">Wofür wir stehen</div>
+        <h2 class="section-title"><span class="metal-text">Unsere Ziele</span></h2>
+        <p class="section-copy">Die folgenden Punkte bilden die Grundlage für die Außendarstellung und den späteren Serveralltag von Project Eco.</p>
+      </div>
+      <div class="goal-grid">
+        <article class="goal">
+          <span class="num">01</span>
+          <h3>Glaubwürdiges Roleplay</h3>
+          <p>Wir wollen eine Spielwelt schaffen, in der Geschichten, Charaktere und Fraktionen sinnvoll ineinandergreifen und sich organisch entwickeln können.</p>
+        </article>
+        <article class="goal">
+          <span class="num">02</span>
+          <h3>Starke Projektstruktur</h3>
+          <p>Project Eco soll nicht nur spielerisch, sondern auch organisatorisch sauber aufgestellt sein – mit klaren Bereichen, übersichtlicher Navigation und professionellem Auftritt.</p>
+        </article>
+        <article class="goal">
+          <span class="num">03</span>
+          <h3>Langfristige Community</h3>
+          <p>Unser Ziel ist eine aktive, respektvolle und beständige Community, die das Projekt begleitet, mitprägt und weiterträgt.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="join">
+    <div class="wrap">
+      <div class="eyebrow">Werde Teil davon</div>
+      <h2 class="section-title"><span class="metal-text">Komm auf unseren Discord.</span></h2>
+      <p>Verfolge den Aufbau von Project Eco, informiere dich über den aktuellen Stand und tritt direkt mit der Community in Kontakt.</p>
+      <a class="button primary" href="https://discord.gg/projecteco" target="_blank" rel="noopener noreferrer">Zum Discord-Server ↗</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>© Project Eco</span>
+  <a href="https://discord.gg/projecteco" target="_blank" rel="noopener noreferrer">discord.gg/projecteco</a>
+</footer>
+</body>
+</html>
