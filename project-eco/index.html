@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0a0a0d">
-<meta name="description" content="Project Eco – deutschsprachiges GTA V Roleplay. Entdecke unser Projekt und werde Teil unserer Community.">
+<meta name="description" content="Project Eco – deutschsprachiges GTA V Roleplay mit vollständig spielergesteuerter Wirtschaft. Vom Rohstoff bis zum fertigen Produkt.">
 <title>Project Eco | Offizielle Startseite</title>
 <style>
 :root{
@@ -210,6 +210,22 @@ footer a{text-decoration:none}
   html{scroll-behavior:auto}
   .button{transition:none}
 }
+
+.economy{border-bottom:1px solid var(--line);background:radial-gradient(ellipse at 50% 0,rgba(245,197,72,.09),transparent 65%)}
+.economy .section-head{max-width:900px}
+.economy-lead{font-size:clamp(1.12rem,2.1vw,1.35rem);color:var(--text);max-width:850px;margin:0 0 16px}
+.chains{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:30px 0}
+.chain{min-width:0;background:linear-gradient(180deg,#16171c,#0d0e11);border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:var(--shadow)}
+.chain h3{margin:0 0 18px;font-size:1.15rem;color:var(--gold-strong)}
+.chain ol{padding:0;margin:0;list-style:none;display:grid;gap:18px}
+.chain li{position:relative;text-align:center;padding:11px 8px;border:1px solid rgba(255,206,96,.2);border-radius:10px;background:rgba(245,197,72,.05);color:var(--text);font-weight:650}
+.chain li+li::before{content:"↓";position:absolute;top:-23px;left:0;right:0;color:var(--gold);line-height:20px}
+.chain li:last-child{border-color:rgba(41,162,255,.55);background:rgba(41,162,255,.08)}
+.economy-principles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:26px 0}
+.economy-principles div{border-left:3px solid var(--gold);padding:12px 14px;background:rgba(245,197,72,.05);font-weight:750}
+.economy-closing{margin:24px 0 0;color:var(--muted);max-width:900px}
+@media(max-width:720px){.chains,.economy-principles{grid-template-columns:1fr}.chain{padding:20px}.economy .wrap{padding-block:52px}}
+
 </style>
 </head>
 <body>
@@ -228,7 +244,7 @@ footer a{text-decoration:none}
       <div>
         <div class="eyebrow">Deutschsprachiges GTA V Roleplay</div>
         <h1><span class="metal-text">Project Eco</span></h1>
-        <p class="tagline">Eine Stadt. Unzählige Möglichkeiten. Deine Geschichte. Project Eco steht für immersives Roleplay, eine starke Community und eine Welt, die gemeinsam mit ihren Spielern wächst.</p>
+        <p class="tagline">Eine Stadt. Eine Wirtschaft. Deine Geschichte. Project Eco verbindet glaubwürdiges Roleplay mit einer vollständig spielergesteuerten Wirtschaft. Jeder Bürger ist Teil des Wirtschaftskreislaufs – vom ersten Rohstoff bis zum fertigen Produkt.</p>
         <div class="hero-actions">
           <a class="button primary" href="https://discord.gg/projecteco" target="_blank" rel="noopener noreferrer">Discord beitreten</a>
 
@@ -243,11 +259,30 @@ footer a{text-decoration:none}
     </div>
   </section>
 
+
+  <section class="economy" id="wirtschaft" aria-labelledby="wirtschaft-title">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="eyebrow">Das Herzstück von Project Eco</div>
+        <h2 class="section-title" id="wirtschaft-title"><span class="metal-text">Unsere Wirtschaft. Von Spielern für Spieler.</span></h2>
+        <p class="economy-lead">Jeder Spieler, jeder Bürger ist Teil eines großen, zusammenhängenden Wirtschaftskreislaufs. Bei Project Eco beginnt jedes Produkt mit einem Rohstoff – und jeder einzelne Schritt bis zum fertigen Produkt muss von Spielern selbst ausgeführt werden.</p>
+        <p class="section-copy">Vom Anbau und der Rohstoffgewinnung über die Verarbeitung bis zur Herstellung, zum Transport und zum Verkauf: Die Wirtschaft lebt von der Arbeit, dem Handel und der Zusammenarbeit unserer Bürger.</p>
+      </div>
+      <div class="chains" aria-label="Beispiele für Produktionsketten">
+        <article class="chain"><h3>Vom Korn zum Gebäck</h3><ol><li>Korn anbauen und ernten</li><li>Zu Mehl verarbeiten</li><li>Gebäck herstellen</li><li>Fertiges Gebäck verkaufen</li></ol></article>
+        <article class="chain"><h3>Von der Traube zum Wein</h3><ol><li>Trauben anbauen und ernten</li><li>Trauben verarbeiten</li><li>Wein herstellen</li><li>Fertigen Wein verkaufen</li></ol></article>
+        <article class="chain"><h3>Vom Erz zum Werkzeug</h3><ol><li>Erz abbauen</li><li>Erz zu Metall verarbeiten</li><li>Werkzeug herstellen</li><li>Fertiges Werkzeug verkaufen</li></ol></article>
+      </div>
+      <div class="economy-principles"><div>Keine NPC-Läden.</div><div>Keine Materialien oder Produkte aus dem Nichts.</div><div>Jeder Produktionsschritt liegt in Spielerhand.</div></div>
+      <p class="economy-closing">Ob Landwirt, Handwerker, Unternehmer, Händler oder Kunde – jeder Bürger trägt seinen Teil dazu bei. Ohne Rohstoffe keine Produktion, ohne Produktion keine Waren und ohne Zusammenarbeit keine funktionierende Wirtschaft. Genau das ist Project Eco.</p>
+    </div>
+  </section>
+
   <section class="wrap" id="projekt">
     <div class="section-head">
       <div class="eyebrow">Wer wir sind</div>
       <h2 class="section-title"><span class="metal-text">Mehr als nur ein Roleplay-Server.</span></h2>
-      <p class="section-copy">Project Eco ist ein deutschsprachiges GTA-V-Roleplay-Projekt mit dem Ziel, eine glaubwürdige, vielseitige und langfristig wachsende Spielwelt aufzubauen.</p>
+      <p class="section-copy">Project Eco ist ein deutschsprachiges GTA-V-Roleplay-Projekt, dessen Herzstück eine von Spielern aufgebaute und betriebene Wirtschaft ist. Gemeinsam schaffen wir eine glaubwürdige, vielseitige und langfristig wachsende Spielwelt.</p>
     </div>
     <div class="intro-grid">
       <article class="panel">
@@ -269,7 +304,7 @@ footer a{text-decoration:none}
       <div class="section-head">
         <div class="eyebrow">Wofür wir stehen</div>
         <h2 class="section-title"><span class="metal-text">Unsere Ziele</span></h2>
-        <p class="section-copy">Die folgenden Punkte bilden die Grundlage für die Außendarstellung und den späteren Serveralltag von Project Eco.</p>
+        <p class="section-copy">Unsere Wirtschaft, glaubwürdiges Roleplay und eine starke Community bilden das Fundament von Project Eco.</p>
       </div>
       <div class="goal-grid">
         <article class="goal">
@@ -279,8 +314,8 @@ footer a{text-decoration:none}
         </article>
         <article class="goal">
           <span class="num">02</span>
-          <h3>Starke Projektstruktur</h3>
-          <p>Project Eco soll nicht nur spielerisch, sondern auch organisatorisch sauber aufgestellt sein – mit klaren Bereichen, übersichtlicher Navigation und professionellem Auftritt.</p>
+          <h3>Eine funktionierende Spielerwirtschaft</h3>
+          <p>Wir setzen auf vollständige Produktionsketten, echten Handel zwischen Spielern und eine Wirtschaft ohne NPC-Läden oder Waren aus dem Nichts. Jede Tätigkeit trägt zum großen Ganzen bei.</p>
         </article>
         <article class="goal">
           <span class="num">03</span>
