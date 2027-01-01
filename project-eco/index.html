@@ -227,6 +227,7 @@ footer a{text-decoration:none}
 @media(max-width:720px){.chains,.economy-principles{grid-template-columns:1fr}.chain{padding:20px}.economy .wrap{padding-block:52px}}
 
 .page-tabs{display:flex;align-items:center;gap:12px}.page-tabs a{display:inline-flex;align-items:center;padding:9px 16px;border:1px solid var(--line);border-radius:10px;text-decoration:none;font-weight:750;color:var(--gold-strong);background:rgba(245,197,72,.09)}.page-tabs a:hover{background:rgba(245,197,72,.16)}
+.live-stats{max-width:1180px;margin:0 auto;padding:24px 28px 30px}.live-stats h2{font-size:.85rem;letter-spacing:.13em;text-transform:uppercase;color:var(--gold);margin:0 0 15px}.live-stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.live-stat{min-width:0;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,#17181d,#0d0e12);padding:20px 10px;text-align:center}.live-stat strong{display:block;color:var(--gold-strong);font-size:clamp(1.6rem,4vw,2.7rem);font-variant-numeric:tabular-nums;line-height:1.2}.live-stat span{display:block;font-weight:700;font-size:clamp(.68rem,1.8vw,1rem);overflow-wrap:anywhere;margin-top:8px}.live-stat small{display:block;color:var(--muted);font-size:.72rem;margin-top:5px}.live-stats-note{color:var(--muted);font-size:.75rem;margin:10px 0 0;text-align:right}@media(max-width:720px){.live-stats{padding:18px}.live-stats-grid{gap:7px}.live-stat{padding:15px 5px;border-radius:10px}}
 </style>
 </head>
 <body>
@@ -241,6 +242,7 @@ footer a{text-decoration:none}
 </header>
 
 <main>
+<section class="live-stats" aria-labelledby="live-stats-title"><h2 id="live-stats-title">Project Eco in Zahlen</h2><div class="live-stats-grid"><article class="live-stat"><strong id="discord-count">–</strong><span>Discord-Mitglieder</span><small id="discord-status">Ohne Bots · wird geladen</small></article><article class="live-stat"><strong id="fivem-total">–</strong><span>FiveM-Spieler gesamt</span><small id="fivem-total-status">Noch nicht angebunden</small></article><article class="live-stat"><strong id="fivem-online">–</strong><span>FiveM-Spieler online</span><small id="fivem-online-status">Noch nicht angebunden</small></article></div><p class="live-stats-note" id="live-stats-note" aria-live="polite">Automatische Aktualisierung jede Minute.</p></section>
   <section class="hero" id="start">
     <div class="hero-inner">
       <div>
@@ -342,5 +344,8 @@ footer a{text-decoration:none}
   <span>© Project Eco</span>
   <a href="https://discord.gg/projecteco" target="_blank" rel="noopener noreferrer">discord.gg/projecteco</a>
 </footer>
+<script>
+(()=>{let busy=false;const byId=id=>document.getElementById(id);const fmt=new Intl.NumberFormat('de-DE');function show(id,status,value,ok,missing){const valid=Number.isSafeInteger(value)&&value>=0;byId(id).textContent=valid?fmt.format(value):'–';byId(status).textContent=valid?ok:missing;}async function refresh(){if(busy)return;busy=true;const c=new AbortController();const timeout=setTimeout(()=>c.abort(),55000);try{const r=await fetch('https://donnerfaust-manager.onrender.com/api/public/project-eco/stats',{signal:c.signal,cache:'no-store',credentials:'omit'});if(!r.ok)throw Error('Unavailable');const d=await r.json();show('discord-count','discord-status',d.discord_members,'Ohne Bots','Ohne Bots · nicht verfügbar');show('fivem-total','fivem-total-status',d.fivem_total_players,'Registrierte Spieler','Noch nicht angebunden');show('fivem-online','fivem-online-status',d.fivem_online_players,'Derzeit im Spiel','Noch nicht angebunden');}catch{byId('discord-count').textContent='–';byId('discord-status').textContent='Ohne Bots · nicht verfügbar';byId('fivem-total').textContent='–';byId('fivem-online').textContent='–';}finally{clearTimeout(timeout);busy=false;}}refresh();setInterval(refresh,60000);})();
+</script>
 </body>
 </html>
