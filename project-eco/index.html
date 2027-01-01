@@ -229,6 +229,7 @@ footer a{text-decoration:none}
 .page-tabs{display:flex;align-items:center;gap:12px}.page-tabs a{display:inline-flex;align-items:center;padding:9px 16px;border:1px solid var(--line);border-radius:10px;text-decoration:none;font-weight:750;color:var(--gold-strong);background:rgba(245,197,72,.09)}.page-tabs a:hover{background:rgba(245,197,72,.16)}
 .live-stats{max-width:1180px;margin:0 auto;padding:24px 28px 30px}.live-stats h2{font-size:.85rem;letter-spacing:.13em;text-transform:uppercase;color:var(--gold);margin:0 0 15px}.live-stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.live-stat{min-width:0;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,#17181d,#0d0e12);padding:20px 10px;text-align:center}.live-stat strong{display:block;color:var(--gold-strong);font-size:clamp(1.6rem,4vw,2.7rem);font-variant-numeric:tabular-nums;line-height:1.2}.live-stat span{display:block;font-weight:700;font-size:clamp(.68rem,1.8vw,1rem);overflow-wrap:anywhere;margin-top:8px}.live-stat small{display:block;color:var(--muted);font-size:.72rem;margin-top:5px}.live-stats-note{color:var(--muted);font-size:.75rem;margin:10px 0 0;text-align:right}@media(max-width:720px){.live-stats{padding:18px}.live-stats-grid{gap:7px}.live-stat{padding:15px 5px;border-radius:10px}}
 .page-tabs{flex-wrap:wrap}.page-tabs a:not([aria-current="page"]){background:transparent;color:var(--muted);border-color:rgba(255,255,255,.13)}.page-tabs a:not([aria-current="page"]):hover{color:var(--gold-strong);border-color:var(--line)}.rules-main{min-height:calc(100vh - 180px)}.rules-intro{max-width:760px}.rules-heading{font-size:clamp(2.6rem,6vw,4.7rem);margin:18px 0 24px}.rules-panel{max-width:850px;margin-top:30px}.rules-panel h2{margin:0 0 12px;color:var(--gold-strong);font-size:1.35rem}.rules-panel p:last-child{margin-bottom:0}@media(max-width:720px){.page-tabs{gap:8px}.page-tabs a{padding:8px 13px}.rules-panel{padding:22px}}
+.news-section{max-width:1180px;margin:0 auto;padding:12px 28px 30px}.news-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}.news-head h2{margin:0;color:var(--gold);font-size:clamp(1.35rem,3vw,2rem);letter-spacing:.13em}.news-label{color:var(--muted);font-size:.78rem}.news-list{display:grid;gap:14px}.news-card{background:linear-gradient(180deg,#16171c,#0d0e12);border:1px solid var(--line);border-radius:16px;padding:20px;min-width:0}.news-date{color:var(--gold);font-size:.78rem;display:block;margin-bottom:12px}.news-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;color:var(--text);margin:0}.news-content a{color:var(--gold-strong)}.news-content strong{color:var(--text)}.news-embed{padding-left:12px;border-left:3px solid var(--gold);margin-top:12px}.news-embed h3{font-size:1.1rem;margin:0 0 6px}.news-field{margin:10px 0}.news-images{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:16px}.news-images img{display:block;width:100%;max-height:540px;object-fit:contain;background:#09090b;border-radius:10px}.news-empty{border:1px solid var(--line);border-radius:14px;padding:16px;color:var(--muted);font-size:.9rem}.news-more{margin-top:14px;cursor:pointer;background:rgba(245,197,72,.09);color:var(--gold-strong);border:1px solid var(--line);border-radius:9px;padding:10px 16px;font:inherit}.news-more[hidden]{display:none}.news-more:disabled{opacity:.5;cursor:wait}@media(max-width:720px){.news-section{padding:10px 18px 22px}.news-card{padding:16px}.news-label{font-size:.7rem}}
 </style>
 </head>
 <body>
@@ -244,6 +245,12 @@ footer a{text-decoration:none}
 
 <main>
 <section class="live-stats" aria-labelledby="live-stats-title"><h2 id="live-stats-title">Project Eco in Zahlen</h2><div class="live-stats-grid"><article class="live-stat"><strong id="discord-count">–</strong><span>Discord-Mitglieder</span><small id="discord-status">Ohne Bots · wird geladen</small></article><article class="live-stat"><strong id="fivem-total">–</strong><span>FiveM-Spieler gesamt</span><small id="fivem-total-status">Noch nicht angebunden</small></article><article class="live-stat"><strong id="fivem-online">–</strong><span>FiveM-Spieler online</span><small id="fivem-online-status">Noch nicht angebunden</small></article></div><p class="live-stats-note" id="live-stats-note" aria-live="polite">Automatische Aktualisierung beim Öffnen und jede Minute.</p></section>
+  <section class="news-section" id="news" aria-labelledby="news-title">
+    <div class="news-head"><h2 id="news-title">NEWS</h2><span class="news-label">Offizielle Ankündigungen</span></div>
+    <div id="news-list" class="news-list"><p class="news-empty">Ankündigungen werden geladen …</p></div>
+    <button id="news-more" class="news-more" type="button" hidden>Ältere Nachrichten anzeigen</button>
+    <noscript>Bitte aktiviere JavaScript, um aktuelle Ankündigungen anzuzeigen.</noscript>
+  </section>
   <section class="hero" id="start">
     <div class="hero-inner">
       <div>
@@ -340,6 +347,72 @@ footer a{text-decoration:none}
 </footer>
 <script>
 (()=>{let busy=false;const byId=id=>document.getElementById(id);const fmt=new Intl.NumberFormat('de-DE');function show(id,status,value,ok,missing){const valid=Number.isSafeInteger(value)&&value>=0;byId(id).textContent=valid?fmt.format(value):'–';byId(status).textContent=valid?ok:missing;}async function refresh(){if(busy)return;busy=true;const c=new AbortController();const timeout=setTimeout(()=>c.abort(),55000);try{const r=await fetch('https://donnerfaust-manager.onrender.com/api/public/project-eco/stats',{signal:c.signal,cache:'no-store',credentials:'omit'});if(!r.ok)throw Error('Unavailable');const d=await r.json();show('discord-count','discord-status',d.discord_members,'Ohne Bots','Ohne Bots · nicht verfügbar');show('fivem-total','fivem-total-status',d.fivem_total_players,'Registrierte Spieler','Noch nicht angebunden');show('fivem-online','fivem-online-status',d.fivem_online_players,'Derzeit im Spiel','Noch nicht angebunden');}catch{byId('discord-count').textContent='–';byId('discord-status').textContent='Ohne Bots · nicht verfügbar';byId('fivem-total').textContent='–';byId('fivem-online').textContent='–';}finally{clearTimeout(timeout);busy=false;}}refresh();setInterval(refresh,60000);window.addEventListener('pageshow',refresh);window.addEventListener('focus',refresh);window.addEventListener('online',refresh);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});})();
+</script>
+<script>
+(()=>{
+  const list=document.getElementById('news-list'),more=document.getElementById('news-more');
+  const endpoint='https://donnerfaust-manager.onrender.com/api/public/project-eco/news';
+  let busy=false,pages=1,lastSignature='';
+  const dateFormat=new Intl.DateTimeFormat('de-DE',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Berlin'});
+  function el(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;}
+  function rich(node,value){
+    const text=String(value||'');
+    const pattern=/(\*\*[^*\n]+\*\*|https?:\/\/[^\s<>]+|^#{1,3}\s+.+$)/gm;
+    let last=0;
+    for(const match of text.matchAll(pattern)){
+      node.append(document.createTextNode(text.slice(last,match.index)));
+      const s=match[0];
+      if(s.startsWith('**'))node.append(el('strong','',s.slice(2,-2)));
+      else if(s.startsWith('#'))node.append(el('strong','',s.replace(/^#{1,3}\s+/,'')));
+      else{try{const u=new URL(s);if(u.protocol!=='https:'&&u.protocol!=='http:')throw Error('URL');const a=el('a','',s);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';node.append(a);}catch{node.append(document.createTextNode(s));}}
+      last=match.index+s.length;
+    }
+    node.append(document.createTextNode(text.slice(last)));
+  }
+  function para(value){const p=el('p','news-content');rich(p,value);return p;}
+  function render(items,next){
+    const signature=JSON.stringify(items);
+    if(signature!==lastSignature||!list.querySelector('.news-card')){
+      lastSignature=signature;
+      list.replaceChildren();
+      if(!items.length)list.append(el('p','news-empty','Noch keine veröffentlichten Ankündigungen.'));
+      for(const item of items){
+        const card=el('article','news-card');
+        const date=new Date(item.timestamp);
+        const t=el('time','news-date',Number.isNaN(date.getTime())?'Project Eco':dateFormat.format(date)+' Uhr');
+        if(!Number.isNaN(date.getTime()))t.dateTime=item.timestamp;
+        card.append(t);
+        if(item.text)card.append(para(item.text));
+        for(const e of item.embeds||[]){const box=el('div','news-embed');if(e.title)box.append(el('h3','',e.title));if(e.description)box.append(para(e.description));for(const field of e.fields||[]){const f=el('div','news-field');f.append(el('strong','',field.name),para(field.value));box.append(f);}card.append(box);}
+        if(item.images?.length){const gallery=el('div','news-images');for(const image of item.images){try{const url=new URL(image.url);if(url.protocol!=='https:'||!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname))continue;const img=el('img');img.src=url.href;img.alt=image.alt||'Ankündigungsbild';img.loading='lazy';img.referrerPolicy='no-referrer';gallery.append(img);}catch{}}if(gallery.childElementCount)card.append(gallery);}
+        list.append(card);
+      }
+    }
+    more.hidden=!next;
+  }
+  async function refresh(){
+    if(busy)return;
+    busy=true;more.disabled=true;
+    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),55000);
+    try{
+      const items=[];let cursor=null;const ids=new Set();
+      for(let i=0;i<pages;i++){
+        const url=new URL(endpoint);if(cursor)url.searchParams.set('before',cursor);
+        const r=await fetch(url.href,{cache:'no-store',credentials:'omit',signal:controller.signal});
+        if(!r.ok)throw Error('News unavailable');
+        const d=await r.json();if(d.status!=='ok'||!Array.isArray(d.items))throw Error('News unavailable');
+        for(const item of d.items){if(!ids.has(item.id)){ids.add(item.id);items.push(item);}}
+        cursor=d.next;if(!cursor)break;
+      }
+      render(items,cursor);
+    }catch{list.replaceChildren(el('p','news-empty','Ankündigungen sind momentan nicht verfügbar.'));lastSignature='';more.hidden=true;}
+    finally{clearTimeout(timeout);busy=false;more.disabled=false;}
+  }
+  more.addEventListener('click',()=>{pages++;refresh();});
+  refresh();setInterval(refresh,60000);
+  window.addEventListener('pageshow',refresh);window.addEventListener('focus',refresh);window.addEventListener('online',refresh);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
+})();
 </script>
 </body>
 </html>
